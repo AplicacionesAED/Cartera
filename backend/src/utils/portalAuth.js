@@ -1,5 +1,5 @@
 // Verificacion de la sesion del portal (servicio portal-auth) para el backend de cada app de AED.
-// COPIA IDENTICA en cada app (backend/src/utils/portalAuth.js): la fuente es 0. PLATAFORMA AED/auth/cliente/portalAuth.js, con sus
+// COPIA IDENTICA en cada app (backend/src/utils/portalAuth.js): la fuente es Plataforma AED/auth/cliente/portalAuth.js, con sus
 // pruebas en auth/test/cliente.test.js. No se edita por app: un cambio se hace aqui y se vuelve a copiar.
 //
 // El portal firma la sesion (cookie `portal_session`, JWT RS256) con su llave privada; la app la verifica con la llave PUBLICA que el

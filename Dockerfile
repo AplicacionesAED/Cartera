@@ -16,7 +16,7 @@ COPY frontend/ ./
 ARG VITE_API_BASE_URL=http://localhost:3000/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 # Solo hace falta si la app se sirve bajo un subpath detras de un gateway de
-# ruteo por path (ver "0. PLATAFORMA AED") -- ej. --build-arg VITE_BASE_PATH=/cartera/
+# ruteo por path (ver "Plataforma AED") -- ej. --build-arg VITE_BASE_PATH=/cartera/
 # (y en ese caso VITE_API_BASE_URL=/cartera/api). Standalone (default, vacio)
 # Vite usa "/" como siempre.
 ARG VITE_BASE_PATH=
