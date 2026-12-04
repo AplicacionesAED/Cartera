@@ -262,8 +262,3 @@ export async function generarEstadoCuentaOliv(negocio) {
   const filename = `Estado de Cuenta - ${negocio.referencia || 'negocio'}${nombrePrincipal ? ' - ' + nombrePrincipal : ''}.pdf`;
   return { doc, filename };
 }
-
-export async function exportarEstadoCuentaOliv(negocio) {
-  const { doc, filename } = await generarEstadoCuentaOliv(negocio);
-  doc.save(filename);
-}

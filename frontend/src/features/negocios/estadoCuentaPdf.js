@@ -300,8 +300,3 @@ export async function generarEstadoCuenta(negocio, datos) {
   const filename = `Estado de Cuenta - ${negocio.referencia || 'negocio'}${nombrePrincipal ? ' - ' + nombrePrincipal : ''}.pdf`;
   return { doc, filename };
 }
-
-export async function exportarEstadoCuenta(negocio, datos) {
-  const { doc, filename } = await generarEstadoCuenta(negocio, datos);
-  doc.save(filename);
-}

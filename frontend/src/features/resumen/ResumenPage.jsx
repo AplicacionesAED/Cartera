@@ -35,7 +35,7 @@ import { InfoTooltip } from '../../components/ui/InfoTooltip.jsx';
 import { useEstadoRetorno } from '../../hooks/useEstadoRetorno.js';
 import { useModoEnfocado } from '../../hooks/useModoEnfocado.js';
 import { getMesesResumen, getResumenEtapas, getDesgloseConsolidado, getDashboardRecaudo, getResumenStats } from '../../api/dashboard.js';
-import { etiquetaEtapa, compararEtapas } from '../../utils/etapas.js';
+import { etiquetaEtapa } from '../../utils/etapas.js';
 import { EsperadoRecaudadoChart, fmtDia, fmtMes } from '../dashboard/charts/EsperadoRecaudadoChart.jsx';
 import { KpiMatriz } from './KpiMatriz.jsx';
 import { FiltroCompacto } from '../dashboard/Tablero.jsx';

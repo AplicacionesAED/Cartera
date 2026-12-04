@@ -14,7 +14,7 @@
 // señal falsa. El dato sigue existiendo en el modelo/sync/backend
 // (`otro_si_requerido`, `otroSiRequerido` en la API) por si se necesita
 // después -- solo se dejó de mostrar y de ofrecer como filtro acá.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { RefreshCw, CheckCircle2, Circle, FileText } from 'lucide-react';
 import { CeldaComprador, CeldaInmueble } from '../cartera-mora/CarteraCeldas.jsx';
