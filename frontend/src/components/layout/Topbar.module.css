@@ -1,0 +1,119 @@
+/* Piezas del encabezado: buscador (Ctrl K) con su panel de resultados. La campana de avisos tiene su propio CSS (Avisos.module.css). */
+.buscador {
+  position: relative;
+  flex: 0 1 340px;
+  min-width: 0;
+}
+
+.caja {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: #fff;
+  color: var(--color-ink-muted);
+}
+
+.caja:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent);
+}
+
+.caja input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.atajo {
+  padding: 1px 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
+.resultados {
+  position: absolute;
+  top: calc(100% + 8px);
+  z-index: var(--z-dropdown);
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-floating);
+}
+
+.resultados {
+  left: 0;
+  width: min(420px, calc(100vw - 32px));
+}
+
+.vacio {
+  margin: 0;
+  padding: 8px 10px 10px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+.resultado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.resultado:hover {
+  background: var(--color-surface-sunken);
+}
+
+.resultadoIcono {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+}
+
+.avisoTexto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.avisoTexto strong {
+  font-weight: 600;
+}
+
+.avisoTexto span {
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+@media (max-width: 640px) {
+  .atajo {
+    display: none;
+  }
+}

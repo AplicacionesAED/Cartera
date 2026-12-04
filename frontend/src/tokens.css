@@ -1,6 +1,8 @@
 /* Design tokens -- generated from DESIGN.md. Keep this file and DESIGN.md's
    frontmatter in sync; this is the single source of truth consumed by CSS. */
 :root {
+  /* Rediseño 2026-12-02 (mismo sistema que SIGER y Evaluaciones): neutros grises sin tinte de marca, estados de los mockups,
+     cuerpo 14 px con interlineado 1.25 y radios 8/12. Los comentarios de abajo describen la escala anterior. */
   /* Colors -- brand */
   --color-primary: #232bed;
   --color-primary-hover: #1b21c4;
@@ -54,30 +56,39 @@
      compite visualmente con el azul vibrante de las acciones reales. Via
      color-mix(), no hex fijo, para que el porcentaje de marca quede
      documentado en el propio valor. */
-  --color-bg: color-mix(in srgb, var(--color-primary) 5%, white);
-  --color-surface: color-mix(in srgb, var(--color-primary) 3%, white);
-  --color-surface-sunken: color-mix(in srgb, var(--color-primary) 8%, white);
-  --color-surface-hover: color-mix(in srgb, var(--color-primary) 13%, white);
+  --color-bg: #f3f5f4;
+  --color-surface: #f9fafb;
+  --color-surface-sunken: #f2f4f7;
+  --color-surface-hover: #eaecf0;
   /* Un paso mas oscuro que surface-hover, solo para el hover de una fila que
      YA tenia el rayado zebra (surface-sunken) -- sin esto, esa fila se veia
      "resetear" al mismo tono de hover que una fila blanca en vez de
      oscurecerse un poco mas (pedido explicito del usuario, 2026-09-10). */
-  --color-surface-hover-strong: color-mix(in srgb, var(--color-primary) 17%, white);
-  --color-border: color-mix(in srgb, var(--color-primary) 11%, white);
-  --color-border-strong: color-mix(in srgb, var(--color-primary) 20%, white);
-  --color-ink: #10151f;
-  --color-ink-secondary: color-mix(in srgb, var(--color-brand-deep) 65%, #2b3341);
-  --color-ink-muted: color-mix(in srgb, var(--color-brand-deep) 58%, #545e70);
+  --color-surface-hover-strong: #e4e7ec;
+  --color-border: #e4e7ec;
+  --color-border-strong: #d0d5dd;
+  /* Borde propio de un campo de formulario -- mas oscuro que border-strong a
+     proposito (pedido explicito del usuario, 2026-10-20: "la interfaz no
+     dice donde debemos escribir"). border-strong (20%) sigue usandose tal
+     cual en botones/checkboxes/combobox/etc., sin tocar -- este token es
+     solo para el borde de Field.jsx#.control (input/select/textarea), que
+     ademas gana un fondo propio (ver .control en Field.module.css) en vez
+     de blanco liso: las dos cosas juntas son las que hacian que un campo
+     vacio se perdiera contra una tarjeta casi del mismo blanco. */
+  --color-border-input: #d0d5dd;
+  --color-ink: #101828;
+  --color-ink-secondary: #475467;
+  --color-ink-muted: #667085;
 
   /* Colors -- semantic */
-  --color-success-ink: #014145;
-  --color-success-surface: #dff3ea;
-  --color-warning-ink: #8a5a00;
-  --color-warning-surface: #fff3d6;
-  --color-danger-ink: #9f2b25;
-  --color-danger-surface: #fbe9e7;
+  --color-success-ink: #067647;
+  --color-success-surface: #ecfdf3;
+  --color-warning-ink: #b54708;
+  --color-warning-surface: #fffaeb;
+  --color-danger-ink: #b42318;
+  --color-danger-surface: #fef3f2;
   --color-info-ink: #232bed;
-  --color-info-surface: #e8e9fd;
+  --color-info-surface: #eef0ff;
 
   /* Typography */
   /* Inter para todo (2026-10-03): legible a 12-14 px y con cifras tabulares para
@@ -101,13 +112,13 @@
   --text-title-weight: 500;
   --text-title-line: 1.4;
 
-  --text-body-size: 0.9375rem;
+  --text-body-size: 0.875rem;
   --text-body-weight: 400;
-  --text-body-line: 1.55;
+  --text-body-line: 1.25;
 
   --text-data-size: 0.8125rem;
   --text-data-weight: 400;
-  --text-data-line: 1.4;
+  --text-data-line: 1.25;
 
   --text-label-size: 0.75rem;
   --text-label-weight: 600;
@@ -116,8 +127,8 @@
 
   /* Radius */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-full: 999px;
 
   /* Spacing */

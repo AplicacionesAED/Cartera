@@ -1,85 +1,59 @@
-// Mismo diseño que el menú de Configuración del HRMS (migración de diseño
-// 2026-10-05): nav vertical a la izquierda con secciones agrupadas (título +
-// icono + texto de ayuda), siempre visible -- "dónde estoy" nunca se pierde.
-// Accesos es una ruta normal, nunca un drawer/panel flotante. Cada pantalla de
-// Accesos se envuelve en este layout por separado.
-import { NavLink, useLocation } from 'react-router-dom';
-import { CalendarClock, Database, History, ShieldCheck, Users } from 'lucide-react';
+// Configuracion (rediseno 2026-12-03, mismo layout que Recursos Humanos, Bases y Contrataciones): titulo "Configuración" fijo de
+// 26 px a todo el ancho con una frase debajo; menu lateral plano (sin grupos ni rotulos) en una tarjeta blanca de 258 px, cada
+// seccion con nombre y una linea de descripcion y la activa con fondo gris; el contenido a la derecha (arriba en el celular).
+// Configuracion es una ruta normal, nunca un drawer/panel flotante: cada pantalla se envuelve en este layout por separado.
+// Rutas bajo /configuracion/* (las viejas /accesos/* redirigen, ver App.jsx).
+import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { tienePermiso } from '../../utils/permisos.js';
-import layoutStyles from './WizardLayout.module.css';
+import p from '../ui/Pagina.module.css';
 import styles from './AccesosLayout.module.css';
 
-// Usuarios/Historial/Roles: gateadas por modulo granular
-// ('accesos-usuarios'/'accesos-roles') -- una cuenta a la que se le dio solo uno
-// de los dos no debe ver un link al otro que igual la rebotaria via
-// ProtectedRoute. Fechas de entrega y Sincronizacion siguen 100% esAdmin.
-export const ACCESOS_GRUPOS = [
-  {
-    titulo: 'Accesos',
-    secciones: [
-      { key: 'usuarios', label: 'Usuarios', hint: 'Cuentas y roles', to: '/accesos/usuarios', permiso: 'accesos-usuarios', icon: Users },
-      { key: 'roles', label: 'Roles', hint: 'Permisos por módulo', to: '/accesos/roles', permiso: 'accesos-roles', icon: ShieldCheck },
-      { key: 'historial', label: 'Historial', hint: 'Cambios en las cuentas', to: '/accesos/usuarios/historial', permiso: 'accesos-usuarios', icon: History },
-    ],
-  },
-  {
-    titulo: 'Sistema',
-    secciones: [
-      { key: 'frentes', label: 'Fechas de entrega', hint: 'Por frente, torre y piso', to: '/accesos/frentes', soloAdmin: true, icon: CalendarClock },
-      { key: 'sincronizacion', label: 'Sincronización', hint: 'Zoho y HubSpot', to: '/accesos/sincronizacion', soloAdmin: true, icon: Database },
-    ],
-  },
+// Usuarios/Historial/Roles: gateadas por modulo granular ('accesos-usuarios'/'accesos-roles') -- una cuenta a la que se le dio
+// solo uno de los dos no debe ver un link al otro que igual la rebotaria via ProtectedRoute. Frentes y Sincronizacion siguen
+// 100% esAdmin.
+export const ACCESOS_SECTIONS = [
+  { key: 'usuarios', label: 'Usuarios', hint: 'Cuentas y su rol', to: '/configuracion/usuarios', permiso: 'accesos-usuarios' },
+  { key: 'roles', label: 'Roles y permisos', hint: 'Qué puede hacer cada rol', to: '/configuracion/roles', permiso: 'accesos-roles' },
+  { key: 'frentes', label: 'Frentes', hint: 'Frentes de obra por proyecto', to: '/configuracion/frentes', soloAdmin: true },
+  { key: 'sincronizacion', label: 'Sincronización', hint: 'Zoho y fiduciaria', to: '/configuracion/sincronizacion', soloAdmin: true },
+  { key: 'historial', label: 'Historial', hint: 'Cambios de las cuentas', to: '/configuracion/historial', permiso: 'accesos-usuarios' },
 ];
 
-export const ACCESOS_SECTIONS = ACCESOS_GRUPOS.flatMap((grupo) => grupo.secciones);
+// Primera seccion que la cuenta puede abrir (destino de la entrada "Configuración" del menu); null si no puede abrir ninguna.
+export function primeraSeccionConfiguracion(usuario) {
+  return ACCESOS_SECTIONS.find((section) => seccionVisible(section, usuario)) ?? null;
+}
 
-export function AccesosLayout({ children, className = '' }) {
+function seccionVisible(section, usuario) {
+  if (section.soloAdmin) return Boolean(usuario?.esAdmin);
+  if (section.permiso) return tienePermiso(usuario?.roles, section.permiso, usuario?.permisosPorRol, usuario?.esAdmin);
+  return true;
+}
+
+export function AccesosLayout({ children }) {
   const { usuario } = useAuth();
-  const { pathname } = useLocation();
-  const visible = (section) => {
-    if (section.soloAdmin) return usuario?.esAdmin;
-    if (section.permiso) return tienePermiso(usuario?.roles, section.permiso, usuario?.permisosPorRol, usuario?.esAdmin);
-    return true;
-  };
-  const gruposVisibles = ACCESOS_GRUPOS.map((grupo) => ({ ...grupo, secciones: grupo.secciones.filter(visible) })).filter((grupo) => grupo.secciones.length > 0);
+  const seccionesVisibles = ACCESOS_SECTIONS.filter((section) => seccionVisible(section, usuario));
 
   return (
-    <div className={`${styles.body} ${className}`}>
-      <nav className={styles.nav} aria-label="Secciones de Configuración">
-        <p className={styles.navHeading}>Configuración</p>
-        {gruposVisibles.map((grupo) => (
-          <div key={grupo.titulo} className={styles.navGroup}>
-            <span className={styles.navGroupTitle}>{grupo.titulo}</span>
-            {grupo.secciones.map((section) => {
-              const Icono = section.icon;
-              return (
-                <NavLink
-                  key={section.key}
-                  to={section.to}
-                  // Historial vive bajo /accesos/usuarios/historial: Usuarios no debe
-                  // marcarse activo ahi (match por prefijo de NavLink).
-                  className={({ isActive }) => {
-                    const activo = section.key === 'usuarios' ? isActive && !pathname.endsWith('/historial') : isActive;
-                    return `${styles.navLink} ${activo ? styles.navLinkActive : ''}`;
-                  }}
-                >
-                  <span className={styles.navIcon}>
-                    <Icono size={17} strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                  <span className={styles.navText}>
-                    <span className={styles.navLabel}>{section.label}</span>
-                    <span className={styles.navHint}>{section.hint}</span>
-                  </span>
-                </NavLink>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
+    <div className={p.page}>
+      <div className={p.header}>
+        <div className={p.headerText}>
+          <h1 className={p.title}>Configuración</h1>
+          <p className={p.subtitle}>Quién entra a Cartera y qué puede ver, las fechas de entrega de cada frente y la conexión con Zoho y la fiduciaria.</p>
+        </div>
+      </div>
+      <div className={styles.body}>
+        <nav className={styles.nav} aria-label="Secciones de Configuración">
+          {seccionesVisibles.map((section) => (
+            <NavLink key={section.key} to={section.to} className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}>
+              <span className={styles.navLabel}>{section.label}</span>
+              <span className={styles.navHint}>{section.hint}</span>
+            </NavLink>
+          ))}
+        </nav>
 
-      <div className={`${layoutStyles.content} ${styles.content}`}>
-        <div className={styles.contentInner}>{children}</div>
+        <div className={styles.content}>{children}</div>
       </div>
     </div>
   );

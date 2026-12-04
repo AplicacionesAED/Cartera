@@ -1,0 +1,625 @@
+/* Estados del sistema (estándar del portal). Usa los tokens de la familia con el valor del mockup como respaldo, para que el
+   kit se vea igual aunque otra app no tenga algún token. */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Botones (44 px, como los mockups) ---------- */
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.boton:focus-visible {
+  outline: 2px solid var(--color-primary, #232bed);
+  outline-offset: 2px;
+}
+
+.primario {
+  background: var(--color-primary, #232bed);
+  color: #fff;
+}
+
+.primario:hover {
+  background: var(--color-primary-hover, #1b21c4);
+  color: #fff;
+}
+
+.secundario {
+  background: #fff;
+  color: #344054;
+  border-color: var(--color-border-strong, #d0d5dd);
+  padding: 0 14px;
+}
+
+.secundario:hover {
+  background: var(--color-surface-hover, #eaecf0);
+  color: #344054;
+}
+
+.peligro {
+  background: var(--color-danger-ink, #b42318);
+  color: #fff;
+}
+
+.peligro:hover {
+  background: #912018;
+}
+
+.compacto {
+  height: 40px;
+}
+
+/* ---------- Circulo del icono con tono ---------- */
+.circulo {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.info {
+  background: var(--color-info-surface, #eef0ff);
+  color: var(--color-primary, #232bed);
+}
+
+.aviso {
+  background: var(--color-warning-surface, #fffaeb);
+  color: var(--color-warning-ink, #b54708);
+}
+
+.error {
+  background: var(--color-danger-surface, #fef3f2);
+  color: var(--color-danger-ink, #b42318);
+}
+
+.neutro {
+  background: var(--color-surface-sunken, #f2f4f7);
+  color: #344054;
+}
+
+.exito {
+  background: var(--color-success-surface, #ecfdf3);
+  color: var(--color-success-ink, #067647);
+}
+
+/* ---------- Pantalla completa (arranque, sesion y acceso) ---------- */
+/* body tiene overflow:hidden en la familia: la pantalla trae su propio scroll. */
+.pantalla {
+  height: 100dvh;
+  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+  background: var(--color-bg, #f3f5f4);
+  color: var(--color-ink, #101828);
+}
+
+.tarjetaPantalla {
+  width: 100%;
+  max-width: 440px;
+  background: #fff;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 16px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.08);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.marcaLogo {
+  height: 24px;
+  width: auto;
+}
+
+.marcaSeparador {
+  width: 1px;
+  height: 20px;
+  background: var(--color-border, #e4e7ec);
+}
+
+.eyebrow {
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-secondary, #475467);
+}
+
+.textos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tituloPantalla {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.cuerpo {
+  margin: 0;
+  color: var(--color-ink-secondary, #475467);
+  line-height: 1.5;
+}
+
+.accionesPantalla {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.accionesPantalla .boton {
+  width: 100%;
+}
+
+.nota {
+  margin: 0;
+  color: var(--color-ink-muted, #667085);
+  font-size: 13px;
+}
+
+/* Arranque: logo grande, nombre de la app y un giro. */
+.arranque {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 40px 24px;
+  background: var(--color-bg, #f3f5f4);
+  color: var(--color-ink-secondary, #475467);
+}
+
+.arranqueLogo {
+  height: 40px;
+  width: auto;
+}
+
+.arranqueNombre {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.giro {
+  width: 24px;
+  height: 24px;
+  margin-top: 8px;
+  border-radius: 50%;
+  border: 3px solid var(--color-border-strong, #d0d5dd);
+  border-top-color: var(--color-primary, #232bed);
+  animation: giro 0.8s linear infinite;
+}
+
+@keyframes giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Tarjetas dentro del marco (error de pantalla, sin permiso, 404, registro) ---------- */
+.centro {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 48px 0;
+}
+
+.centroRegistro {
+  padding: 32px 0;
+}
+
+.tarjetaMarco {
+  background: #fff;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 520px;
+  padding: 40px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.tarjetaError {
+  padding: 32px;
+  gap: 18px;
+}
+
+.textosMarco {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 440px;
+}
+
+.tituloMarco {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.tituloGrande {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.titulo404 {
+  font-size: 20px;
+}
+
+.numero404 {
+  font-size: 72px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--color-ink-muted, #667085);
+  letter-spacing: -0.02em;
+}
+
+.acciones {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.detalle {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+}
+
+.detalle summary {
+  cursor: pointer;
+  color: var(--color-ink-secondary, #475467);
+  text-align: center;
+}
+
+.detalle pre {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f9fafb;
+  border: 1px solid #eaecf0;
+  color: #344054;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Bloques en linea: error al cargar y vacios ---------- */
+.bloque {
+  padding: 56px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.bloqueAlto {
+  padding: 72px 24px;
+}
+
+/* Dentro de una <table> el bloque va en una celda que ocupa toda la fila: sin el borde ni el fondo de la celda. */
+.celda {
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+/* ---------- Esqueletos ---------- */
+.sk {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e4e7ec 25%, #f2f4f7 50%, #e4e7ec 75%);
+  background-size: 200% 100%;
+  animation: brillo 1.4s ease-in-out infinite;
+}
+
+@keyframes brillo {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.carga {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.cargaEncabezado {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.cargaTarjeta {
+  background: #fff;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cargaFiltros {
+  padding: 16px 22px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cargaFila {
+  display: grid;
+  grid-template-columns: 120px minmax(160px, 2fr) minmax(120px, 1.4fr) minmax(90px, 1fr) 140px minmax(90px, 1fr);
+  align-items: center;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.cargaFila > span {
+  padding: 16px 12px;
+}
+
+.cargaFila > span:first-child {
+  padding-left: 22px;
+}
+
+.cargaCabecera {
+  background: #f9fafb;
+  border-top: 1px solid #eaecf0;
+}
+
+.cargaCabecera > span {
+  padding: 13px 12px;
+}
+
+.cargaDetalleCabecera {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cargaFilaTitulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cargaTarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.cargaSeccion {
+  background: #fff;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 12px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cargaCampos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
+}
+
+.cargaCampo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .cargaFila > span:nth-child(n + 4) {
+    display: none;
+  }
+  .cargaFila {
+    grid-template-columns: 90px 2fr 1fr;
+  }
+}
+
+/* ---------- Franja "Sin conexion" ---------- */
+.franja {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 16px;
+  margin: 0 auto 20px;
+  max-width: 1240px;
+  border-radius: 10px;
+  border: 1px solid #fedf89;
+  background: var(--color-warning-surface, #fffaeb);
+  color: var(--color-warning-ink, #b54708);
+  font-weight: 500;
+}
+
+.franjaBoton {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Avisos (toasts) ---------- */
+.avisos {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: var(--z-toast, 400);
+  width: 380px;
+  max-width: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.avisoItem {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+  background: #fff;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.14);
+  color: var(--color-ink, #101828);
+  animation: entrar 200ms ease-out;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.avisoCirculo {
+  width: 32px;
+  height: 32px;
+}
+
+.avisoTexto {
+  flex: 1;
+  padding-top: 6px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.avisoCerrar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink-muted, #667085);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.avisoCerrar:hover {
+  background: var(--color-surface-hover, #eaecf0);
+}
+
+@media (max-width: 640px) {
+  .avisos {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 16px;
+    max-width: calc(100% - 32px);
+  }
+}
+
+/* ---------- Confirmar accion ---------- */
+.dialogo {
+  border: 0;
+  padding: 24px;
+  width: min(440px, calc(100vw - 48px));
+  border-radius: 16px;
+  background: #fff;
+  color: var(--color-ink, #101828);
+  box-shadow: 0 24px 48px rgba(16, 24, 40, 0.24);
+}
+
+.dialogo[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialogo::backdrop {
+  background: rgba(16, 24, 40, 0.5);
+}
+
+.dialogoCirculo {
+  width: 44px;
+  height: 44px;
+}
+
+.dialogoTextos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dialogoTitulo {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.dialogoAcciones {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk,
+  .giro,
+  .avisoItem {
+    animation: none;
+  }
+}

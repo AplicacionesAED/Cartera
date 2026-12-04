@@ -2,7 +2,7 @@
 // sesión (401 al leer el perfil, o refresh rechazado). Cualquier otro fallo
 // (red caída, 502/503, timeout, 500) conserva al usuario que ya estaba: antes un
 // solo error al pedir el perfil lo mandaba al login.
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import * as authApi from '../api/auth';
 import { setModoPortal, setSessionExpiredHandler } from '../api/client';
 
@@ -18,12 +18,17 @@ export function AuthProvider({ children }) {
   // Modo de acceso del servidor (off | optional | required) y, si el portal acepta a la persona pero Cartera no, el motivo (403).
   const [modo, setModo] = useState('off');
   const [bloqueo, setBloqueo] = useState(null);
+  // true = había una sesión y el servidor la dio por terminada (refresh rechazado): ProtectedRoute muestra "Tu sesión terminó".
+  const [sesionTerminada, setSesionTerminada] = useState(false);
+  const usuarioRef = useRef(null);
+  usuarioRef.current = usuario;
 
   const cargarPerfil = useCallback(() => {
     return authApi
       .getMe()
       .then((res) => {
         setUsuario(res.data);
+        setSesionTerminada(false);
         setBloqueo(null);
         setErrorConexion(false);
       })
@@ -43,29 +48,41 @@ export function AuthProvider({ children }) {
       });
   }, []);
 
-  // Primero el modo (decide como se renueva la sesion), luego el perfil. Un servidor sin /auth/modo (version anterior) cuenta como `off`.
-  useEffect(() => {
-    authApi
+  // Primero el modo (decide como se renueva la sesion), luego el perfil. Un servidor sin /auth/modo (version anterior) cuenta como `off`;
+  // si el modo no se pudo leer por un fallo de conexion se conserva el que habia y se vuelve a pedir en el reintento (si el servidor
+  // estaba caido al abrir la app, reintentar solo el perfil la dejaba en `off` por error).
+  const iniciar = useCallback(() => {
+    return authApi
       .getModo()
       .then((res) => res.data?.modo ?? 'off')
-      .catch(() => 'off')
+      .catch((err) => (err.status === 0 || err.status >= 500 ? null : 'off'))
       .then((m) => {
-        setModoPortal(m);
-        setModo(m);
+        if (m) {
+          setModoPortal(m);
+          setModo(m);
+        }
         return cargarPerfil();
-      })
-      .finally(() => setCargando(false));
+      });
   }, [cargarPerfil]);
 
-  // Reintenta solo mientras haya un error de conexión.
   useEffect(() => {
-    if (!errorConexion) return undefined;
-    const id = setInterval(cargarPerfil, REINTENTO_MS);
+    iniciar().finally(() => setCargando(false));
+  }, [iniciar]);
+
+  // Reintenta solo mientras haya un error de conexión. Sin usuario, la pantalla "No se pudo conectar" (SinConexionArranque)
+  // lleva su propia cuenta regresiva y reintenta ella.
+  useEffect(() => {
+    if (!errorConexion || !usuario) return undefined;
+    const id = setInterval(iniciar, REINTENTO_MS);
     return () => clearInterval(id);
-  }, [errorConexion, cargarPerfil]);
+  }, [errorConexion, usuario, iniciar]);
 
   useEffect(() => {
-    setSessionExpiredHandler(() => setUsuario(null));
+    setSessionExpiredHandler(() => {
+      // Sin usuario previo (alguien que aún no entró) no hay sesión que "terminó": va al login sin aviso.
+      if (usuarioRef.current) setSesionTerminada(true);
+      setUsuario(null);
+    });
     return () => setSessionExpiredHandler(null);
   }, []);
 
@@ -84,13 +101,14 @@ export function AuthProvider({ children }) {
       // Aunque el servidor no responda, el usuario pidió salir.
     }
     setBloqueo(null);
+    setSesionTerminada(false);
     // Con el portal activo y detras del gateway la pantalla se abandona navegando al login del portal (UserMenu): borrar `usuario` aqui
     // haria que ProtectedRoute redirigiera antes y con `next`, y la persona volveria a esta app en lugar de a la landing.
     if (modo === 'off' || import.meta.env.BASE_URL === '/') setUsuario(null);
   }
 
   return (
-    <AuthContext.Provider value={{ usuario, cargando, errorConexion, modo, bloqueo, login, logout, refrescarPerfil: cargarPerfil }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ usuario, cargando, errorConexion, modo, bloqueo, sesionTerminada, setSesionTerminada, login, logout, reintentar: iniciar, refrescarPerfil: cargarPerfil }}>{children}</AuthContext.Provider>
   );
 }
 

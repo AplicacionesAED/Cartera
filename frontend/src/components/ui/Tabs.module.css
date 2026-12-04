@@ -1,45 +1,65 @@
 .tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid var(--color-border);
+  gap: 2px;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: -1px;
-  padding: 12px 18px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--color-ink-secondary);
   font: inherit;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
 .tab:hover {
-  background: var(--color-surface-sunken);
   color: var(--color-ink);
 }
 
 .tabActiva {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
+  background: #fff;
+  color: var(--color-ink);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
 }
 
 .badge {
-  min-width: 22px;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-size: var(--text-label-size);
-  font-weight: 700;
-  text-align: center;
+  color: var(--color-ink-muted);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+/* Variante "borde" (rediseño 2026-12-02, mockups de Hallazgos y Reportes): botones unidos con borde, el activo en gris. */
+.borde {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  background: #fff;
+}
+
+.borde .tab {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 0;
+  font-size: 0.875rem;
+}
+
+.borde .tab + .tab {
+  border-left: 1px solid var(--color-border-strong);
+}
+
+.borde .tabActiva {
+  background: var(--color-surface-sunken);
+  box-shadow: none;
 }

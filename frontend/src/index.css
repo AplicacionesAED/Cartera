@@ -38,7 +38,9 @@ body {
   font-family: var(--font-body);
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
-  font-variant-numeric: tabular-nums;
+  /* Sin cifras tabulares en todo el texto (rediseño 2026-12-03, igual que Contrataciones): en Inter también ensanchan el guion y
+     los códigos se veían "03 - 02 - 001". Las cifras que deben alinearse las piden en su propia clase. */
+  font-variant-numeric: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* Inter: tamano optico automatico (cortes de texto y de titulo) y kerning. */

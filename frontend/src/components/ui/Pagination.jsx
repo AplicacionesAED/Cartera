@@ -1,33 +1,31 @@
-import { Button } from './Button.jsx';
-import styles from './Pagination.module.css';
+import p from './Pagina.module.css';
+import r from './Registro.module.css';
 
-// Paginacion unica para toda tabla paginada del producto -- mismos botones
-// ("‹ Anterior" / "Siguiente ›"), mismo "Mostrando X-Y de Z", mismo
-// "Pagina X de Y". Se oculta sola si no hace falta paginar (una sola
-// pagina), asi el caller no tiene que acordarse de esa condicion aparte.
-export function Pagination({ page, pageSize, total, onPageChange }) {
+// Paginacion unica para toda tabla paginada del producto, con el pie de la familia (Bases, Contratacion): "Mostrando N de M
+// <sustantivo>" siempre visible y, solo si hay mas de una pagina, el paginador compacto ("‹ Anterior" / "Pagina X de Y" /
+// "Siguiente ›"). `sustantivo` va en plural ("empleados"); `singular` es opcional, para cuando el total es 1.
+const n = (valor) => Number(valor ?? 0).toLocaleString('es-CO');
+
+export function Pagination({ page, pageSize, total, onPageChange, sustantivo = 'registros', singular }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  if (total === 0 || totalPages <= 1) return null;
-
-  const from = (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
+  const mostrados = Math.max(0, Math.min(pageSize, total - (page - 1) * pageSize));
 
   return (
-    <div className={styles.footer}>
-      <span className={styles.footerText}>
-        Mostrando {from}–{to} de {total}
+    <div className={p.listaPie}>
+      <span>
+        Mostrando {n(mostrados)} de {n(total)} {total === 1 && singular ? singular : sustantivo}
       </span>
-      <div className={styles.pagination}>
-        <Button variant="secondary" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-          ‹ Anterior
-        </Button>
-        <span className={styles.footerText}>
+      {totalPages > 1 && (
+        <span className={r.paginas}>
+          <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+            ‹ Anterior
+          </button>
           Página {page} de {totalPages}
+          <button type="button" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>
+            Siguiente ›
+          </button>
         </span>
-        <Button variant="secondary" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>
-          Siguiente ›
-        </Button>
-      </div>
+      )}
     </div>
   );
 }

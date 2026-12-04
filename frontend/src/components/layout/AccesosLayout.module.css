@@ -1,154 +1,426 @@
-/* `.body` propio (no el de WizardLayout.module.css) -- mismas propiedades de
-   layout que ahi (flex, gap), pero align-items vuelve a `flex-start`: los
-   intentos anteriores (padding-top a ojo, luego `align-items: baseline`
-   para alinear texto contra texto) resultaron innecesarios una vez que
-   ninguno de los dos lados tiene margen/padding extra ANTES de su primer
-   elemento -- `.nav` (WizardLayout.module.css) no tiene padding-top propio
-   (solo cada `.navItem` conserva su padding interno de siempre, 9px 12px,
-   que es el area de click, no espacio vacio previo al primer item), y
-   `.header`/`.title` tampoco. Con los dos arrancando en flex-start y sin
-   espacio extra antes de su contenido, sus bordes superiores ya coinciden
-   -- pedido explicito del usuario (2026-09-05): "que empiece justo arriba
-   del contenedor, sin margen superior extra... pero sin quitar el padding
-   interno de cada item". El gap es exactamente 32px (`--space-xl`) --
-   ancho del sidebar fijo (`.nav` width:224px), el contenido gana el resto
-   del ancho disponible (`.content` flex:1) a partir de ese gap.*/
+/* Configuracion (rediseño 2026-12-03, mockups aprobados): menu lateral de 258 px a la izquierda y el contenido a la derecha. Debajo,
+   las piezas comunes de Usuarios, Roles y Datos (titulo de seccion, acciones masivas, fichas). */
 .body {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-xl);
+  gap: 20px;
 }
 
-/* Menu lateral propio (ya no reutiliza el .nav del perfil del empleado):
-   tarjeta fija a la izquierda con titulo, grupos y un item por seccion con
-   icono, nombre y una linea de descripcion. */
 .nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  width: 248px;
+  gap: 2px;
+  width: 258px;
   flex-shrink: 0;
   position: sticky;
   top: 0;
   align-self: flex-start;
-  padding: 16px 12px;
+  padding: 8px;
   background: #fff;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  max-height: calc(100dvh - 120px);
-  overflow-y: auto;
-}
-
-.navHeading {
-  margin: 0;
-  padding: 0 8px 12px;
-  border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-
-.navGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.navGroupTitle {
-  padding: 4px 8px 6px;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
 }
 
 .navLink {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 10px;
+  flex-direction: column;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
-  color: var(--color-ink-secondary);
+  color: var(--color-ink);
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
 .navLink:hover {
-  background: var(--color-surface-sunken);
-  color: var(--color-ink);
+  background: var(--color-surface);
 }
 
 .navLinkActive,
 .navLinkActive:hover {
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-}
-
-.navIcon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
-}
-
-.navLinkActive .navIcon {
-  background: #fff;
-}
-
-.navText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  background: var(--color-surface-hover);
 }
 
 .navLabel {
   font-weight: 600;
   font-size: var(--text-body-size);
-  line-height: 1.25;
-}
-
-.navHint {
-  font-size: var(--text-label-size);
-  font-weight: 400;
-  color: var(--color-ink-muted);
   line-height: 1.3;
 }
 
-/* `.content` en WizardLayout.module.css (compartido con el perfil del
-   empleado) es un bloque simple -- ahi siempre envuelve un solo `.card`, asi
-   que nunca necesito espaciado entre hijos. Aca cada pantalla de Accesos
-   mete varios hermanos directos (toolbar, banner de error, tabla/card), asi
-   que este wrapper local les da el mismo espaciado vertical que cualquier
-   `.page` del resto del producto, sin tocar el CSS compartido del perfil. */
-.contentInner {
+.navHint {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+  line-height: 1.35;
+}
+
+/* Contenido: mismo espaciado vertical que .page; min-width 0 para que una tabla ancha no empuje el layout. */
+.content {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--accesos-content-gap, var(--space-lg));
+  gap: 20px;
 }
 
-/* Item de nav sin pantalla real todavia -- mismo lugar en el arbol que el
-   link real ocuparia, pero sin interaccion (no es boton ni link a ningun
-   lado). Mismo patron que .navItemDisabled en AppShell.module.css. */
-.navItemDisabled {
+/* Pantallas angostas: el menu pasa arriba del contenido. */
+@media (max-width: 900px) {
+  .body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .nav {
+    width: auto;
+    position: static;
+    align-self: stretch;
+  }
+}
+
+/* Titulo, ayuda y accion principal de cada seccion, dentro de su tarjeta (como Bases). */
+.seccionTitulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.seccionAyuda {
+  margin: 2px 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+.cabeceraTexto {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+/* Buscador de la seccion: mas angosto que el de las listas generales para que quepan los filtros en una fila (como Bases). */
+.buscador.buscador {
+  flex-basis: 200px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+/* Campo corto de las fichas (nombre del rol). */
+.campoCorto {
+  max-width: 404px;
+}
+
+/* Campo que ocupa la fila y boton a su lado, alineados abajo (contraseña + "Generar contraseña aleatoria", como Bases). */
+.campoConBoton {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.campoConBoton > :first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.botonCampo {
+  height: 40px;
+}
+
+/* Cifra de la franja de resumen (26 px, como el mockup). */
+.cifra {
+  margin-top: 2px;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.cifraAviso {
+  color: var(--color-warning-ink);
+}
+
+/* Acciones masivas: franja azul clara con botones compactos y "Quitar selección" a la derecha. */
+.barraMasiva {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: var(--text-body-size);
-  color: var(--color-ink-muted);
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 22px 14px;
   padding: 10px 14px;
-  cursor: default;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 25%, white);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-info-surface) 55%, white);
 }
 
-/* Sin esto, una tabla ancha empuja el contenido mas alla del ancho disponible
-   (un hijo flex no se encoge por debajo de su contenido minimo). */
-.content {
-  min-width: 0;
+.barraMasiva strong {
+  margin-right: 6px;
+}
+
+.botonCompacto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-size: var(--text-data-size);
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.botonCompacto:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.botonCompacto:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.espacio {
+  flex: 1;
+}
+
+.enlaceBoton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-data-size);
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.enlaceBoton:hover {
+  text-decoration: underline;
+}
+
+.colCheck {
+  width: 44px;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8125rem;
+}
+
+.inactiva {
+  opacity: 0.6;
+}
+
+.insignias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.acceso {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  color: var(--color-ink-secondary);
+}
+
+.pendiente {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-warning-ink);
+}
+
+/* Fichas (usuario, rol): tarjetas apiladas y barra de acciones abajo. */
+.formFicha {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.formFicha input:disabled {
+  background-color: var(--color-surface);
+  color: var(--color-ink-secondary);
+  border-color: var(--color-border);
+}
+
+/* Caja gris "Lo que podrá hacer con la selección actual" con pastillas de permisos (como Bases). */
+.resumenPermisos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.pildoraPermiso {
+  padding: 3px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Nota de obligatorios en la barra de acciones. */
+.obligatorios {
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+.asterisco {
+  color: var(--color-danger-ink);
+}
+
+.ayuda {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+.vinculo {
+  margin: 0;
+  color: var(--color-ink-secondary);
+  font-size: var(--text-data-size);
+}
+
+/* Aviso informativo azul (contraseña generada, rol del sistema). */
+.avisoInfo {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 25%, white);
+  border-radius: 10px;
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.avisoInfo > span {
+  flex: 1;
+}
+
+.avisoInfo svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.clave {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.errorLista {
+  margin: 4px 0 0;
+  padding-left: 1.1em;
+}
+
+/* Boton de borrar en la barra de la ficha: borde rojo claro y texto rojo. */
+.botonPeligro {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--color-danger-ink) 45%, white);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-danger-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.botonPeligro:hover:not(:disabled) {
+  background: var(--color-danger-surface);
+}
+
+.botonPeligro:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Cuadro con el escudo de los roles (lista y ficha). */
+.cuadro {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+}
+
+.cuadroGrande {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+
+.rolNombre {
+  font-weight: 600;
+}
+
+.numero {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.enlace {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.enlace:hover {
+  text-decoration: underline;
+}
+
+/* Modal de contraseñas generadas. */
+.resultadoModal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.resultadoModal p {
+  margin: 0;
+  color: var(--color-ink-secondary);
+}
+
+.resultadoTabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-data-size);
+}
+
+.resultadoTabla th {
+  text-align: left;
+  padding: 8px 10px;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.resultadoTabla td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+/* Segunda linea de la cabecera de la ficha (fechas), mas tenue. */
+.metaSecundaria {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
 }

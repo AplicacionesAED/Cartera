@@ -1,0 +1,777 @@
+/* Estructura comun de las pantallas: encabezado, tarjetas, barra de filtros, tablas, KPIs y estados vacios. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  /* Sin padding propio: el margen lo pone .scrollArea del AppShell. */
+  max-width: 1240px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Titulo y subtitulo de pagina iguales a Lista.module.css de SIGER / Cartera. */
+.title {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-ink-secondary);
+  font-size: 0.875rem;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+  align-items: flex-end;
+}
+
+/* Barra de filtros suelta en su propia tarjeta (listas), como Filtros.module.css de la familia. */
+.filtrosTarjeta {
+  composes: tarjeta from './Filtros.module.css';
+}
+
+.filters > * {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.filters > .filterWide {
+  flex: 2 1 260px;
+}
+
+.filters > .filterButton {
+  flex: 0 0 auto;
+}
+
+.chips {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.chip {
+  border: 1px solid var(--color-border-strong);
+  background: white;
+  border-radius: var(--radius-full);
+  padding: 6px 14px;
+  font-size: var(--text-data-size);
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+
+
+/* La tabla tiene su propio scroll (horizontal y vertical) para que el encabezado quede fijo al bajar. `data-lenis-prevent` en el JSX
+   deja que la rueda del mouse mueva esta caja y no la pagina. */
+.tableWrap {
+  overflow: auto;
+  max-height: calc(100vh - 260px);
+  min-height: 120px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+
+.tableWrapCorta {
+  max-height: none;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Primera columna fija al desplazar horizontalmente (cuadro maestro). */
+.fija {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: white;
+  box-shadow: 1px 0 0 var(--color-border);
+}
+
+.table thead th.fija {
+  z-index: 3;
+  background: var(--color-surface);
+}
+
+.table tbody tr:hover td.fija {
+  background: var(--color-surface);
+}
+
+/* Grupos de columnas (cuadro maestro): fondo tenue y separador a la izquierda del primer campo del grupo. */
+.table .grupoA {
+  background: color-mix(in srgb, var(--color-primary) 3%, white);
+}
+
+.table thead th.grupoA {
+  background: color-mix(in srgb, var(--color-primary) 8%, white);
+}
+
+.table .grupoB {
+  background: color-mix(in srgb, var(--color-gradient-mid) 5%, white);
+}
+
+.table thead th.grupoB {
+  background: color-mix(in srgb, var(--color-gradient-mid) 12%, white);
+}
+
+.table .grupoInicio {
+  border-left: 1px solid var(--color-border-strong);
+}
+
+.sub {
+  display: block;
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chipEtapa {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.expandir {
+  border: 0;
+  background: none;
+  color: var(--color-ink-muted);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  display: inline-grid;
+  place-items: center;
+}
+
+.expandir:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.filaDetalle td {
+  background: var(--color-surface) !important;
+  font-size: var(--text-data-size);
+}
+
+.detalleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-sm) var(--space-lg);
+  padding: 4px 0;
+}
+
+.detalleGrid dt {
+  font-size: var(--text-label-size);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+
+.detalleGrid dd {
+  margin: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: var(--text-data-line);
+}
+
+.table th {
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+  background: var(--color-surface);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover td {
+  background: var(--color-surface);
+}
+
+/* Boton "Limpiar filtros": borde punteado, como .limpiar de Lista.module.css (SIGER / Cartera). */
+.limpiar {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.limpiar:hover {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  color: var(--color-primary-hover);
+}
+
+.rowLink {
+  cursor: pointer;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.ellipsis {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.empty {
+  padding: var(--space-xl);
+  text-align: center;
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+.loading {
+  padding: var(--space-xl);
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.error {
+  border: 1px solid #fecdca;
+  background: var(--color-danger-surface);
+  color: #912018;
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  font-size: 0.875rem;
+}
+
+.success {
+  border: 1px solid color-mix(in srgb, var(--color-success-ink) 25%, white);
+  background: var(--color-success-surface);
+  color: var(--color-success-ink);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: var(--text-data-size);
+}
+
+.warning {
+  border: 1px solid color-mix(in srgb, var(--color-warning-ink) 25%, white);
+  background: var(--color-warning-surface);
+  color: var(--color-warning-ink);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: var(--text-data-size);
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.kpi {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: 1px 0 0 var(--color-border), 0 1px 0 var(--color-border);
+}
+
+a.kpi:hover {
+  background: var(--color-surface);
+}
+
+.kpiLabel {
+  font-size: 0.875rem;
+  color: var(--color-ink-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kpiValue {
+  margin-top: 4px;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiHint {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: var(--space-lg);
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-lg);
+}
+
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.formRow > * {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-md) var(--space-lg);
+}
+
+.dl dt {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-secondary);
+}
+
+.dl dd {
+  margin: 2px 0 0;
+  font-size: var(--text-data-size);
+  overflow-wrap: anywhere;
+}
+
+.barList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.barItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) auto;
+  gap: var(--space-sm);
+  align-items: center;
+  font-size: var(--text-data-size);
+}
+
+.barTrack {
+  height: 8px;
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: var(--radius-full);
+}
+
+@media (max-width: 720px) {
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Primera y ultima celda con mas aire, como en los mockups (22 px a los lados). */
+.table th:first-child,
+.table td:first-child {
+  padding-left: 22px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 22px;
+}
+
+/* Numero protagonista de una franja de indicadores (el primero de la fila). */
+.kpiValueGrande {
+  font-size: 1.875rem;
+}
+
+/* Celda con icono o avatar + texto en dos lineas. */
+.celda {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.celdaTexto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.avatar,
+.chipTipo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+}
+
+.avatar {
+  border-radius: 50%;
+}
+
+.chipTipo {
+  border-radius: var(--radius-md);
+  font-weight: 700;
+}
+
+/* Barra de avance o de puntaje (0 a 100 % via --pct y color via --color). */
+.barra {
+  display: block;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: var(--color-surface-sunken);
+  overflow: hidden;
+}
+
+.barra > span {
+  display: block;
+  height: 100%;
+  width: var(--pct, 0%);
+  border-radius: 99px;
+  background: var(--color, var(--color-ink));
+}
+
+/* Lista de pares dato / valor de los paneles laterales. */
+.datos {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.datos > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.datos dt {
+  color: var(--color-ink-secondary);
+}
+
+.datos dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+}
+
+/* Cabecera blanca de las pantallas de detalle: icono, titulo, subtitulo y acciones. */
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.cabecera h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.cabecera p {
+  margin: 4px 0 0;
+  color: var(--color-ink-secondary);
+}
+
+.cabeceraIcono {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+  font-weight: 700;
+}
+
+.cabeceraTexto {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Dos columnas: contenido principal y panel lateral de hasta 380 px. */
+.dosColumnas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.dosColumnas > :first-child {
+  flex: 999 1 520px;
+  min-width: 0;
+}
+
+.lateral {
+  flex: 1 1 300px;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (max-width: 900px) {
+  .lateral {
+    max-width: none;
+  }
+}
+
+/* ---------- Lista en tarjeta (rediseño 2026-12-02, mockups) ----------
+   Una sola tarjeta: cabecera con el título y los filtros (segmentos, buscador), la tabla y un pie "Mostrando N de M". */
+.lista {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.listaCabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 22px;
+}
+
+.listaTitulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.listaHerramientas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lista .tableWrap {
+  border: 0;
+  border-radius: 0;
+  max-height: none;
+}
+
+.lista .table thead th {
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+}
+
+.lista .table th:first-child,
+.lista .table td:first-child {
+  padding-left: 22px;
+}
+
+.lista .table th:last-child,
+.lista .table td:last-child {
+  padding-right: 22px;
+}
+
+.listaPie {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+}
+
+/* Dos líneas en una celda: dato principal y, debajo, el secundario ("Hace 3 semanas" / "10 nov 2026"). */
+.dosLineas {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.dosLineas > :first-child {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.dosLineas > :last-child:not(:first-child) {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+}
+
+/* Aviso rojo bajo la cabecera de un detalle ("Segunda evaluación crítica seguida. …"). */
+.alerta {
+  padding: 12px 18px;
+  border: 1px solid #fecdca;
+  border-radius: var(--radius-lg);
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.alerta strong {
+  margin-right: 6px;
+}
+
+/* Lista de datos en una tarjeta lateral: etiqueta a la izquierda, valor a la derecha, separados por una línea. */
+.datosLista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.datosLista > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.datosLista dt {
+  color: var(--color-ink-secondary);
+}
+
+.datosLista dd {
+  margin: 0;
+  text-align: right;
+  color: var(--color-ink);
+}
+
+/* Encabezado de una columna numerica alineado con sus cifras. */
+.table th.num {
+  text-align: right;
+}

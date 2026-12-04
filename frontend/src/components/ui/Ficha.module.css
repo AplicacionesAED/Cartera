@@ -1,0 +1,260 @@
+/* Fichas rediseñadas (2026-12-02): cabecera, tarjetas, barra de acciones y chips. Ver Ficha.jsx. */
+.cabecera {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.iniciales {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.cuadrado {
+  border-radius: var(--radius-lg);
+}
+
+.cabeceraTexto {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.tituloFila {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.meta {
+  margin: 4px 0 0;
+  color: var(--color-ink-secondary);
+}
+
+.lado {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pildora {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pildora_success {
+  background: var(--color-success-surface);
+  color: var(--color-success-ink);
+}
+
+.pildora_neutral {
+  background: var(--color-surface-sunken);
+  color: #344054;
+}
+
+.pildora_info {
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+}
+
+.pildora_danger {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-ink);
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.tarjetaCabeza {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tarjetaTitulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ayuda {
+  margin: 2px 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-data-size);
+}
+
+.barra {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 -4px 12px rgba(16, 24, 40, 0.06);
+}
+
+.espacio {
+  flex: 1;
+}
+
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grupoEtiqueta {
+  font-weight: 500;
+}
+
+.grupoAyuda {
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 5px 11px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 999px;
+  background: #fff;
+  color: #344054;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: #98a2b3;
+}
+
+.chipElegido,
+.chipElegido:hover {
+  border-color: #c7ccff;
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+}
+
+/* Campo blanco de 40 px (doble clase para ganarle al .control gris de Field.module.css). */
+.campo.campo {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
+  background-color: #fff;
+}
+
+.gridCampos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 16px;
+}
+
+.enlace {
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.textoPeligro {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-danger-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.textoPeligro:disabled {
+  color: #98a2b3;
+  cursor: not-allowed;
+}
+
+/* ChipsAgregar: chip elegido con su x y el desplegable punteado para agregar. */
+.chipQuitable {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
+
+.quitar {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.quitar:hover {
+  opacity: 1;
+}
+
+.agregar {
+  width: auto;
+  max-width: 220px;
+  padding: 5px 10px;
+  border: 1px dashed #98a2b3;
+  border-radius: 999px;
+  background: #fff;
+  color: #344054;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  appearance: none;
+}
+
+.vacioChips {
+  align-self: center;
+  color: #98a2b3;
+  font-size: var(--text-data-size);
+}

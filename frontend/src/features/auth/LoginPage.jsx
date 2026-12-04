@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Building2, Eye, EyeOff, FileSpreadsheet, Landmark, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { AbrirDesdePortal, ArranqueCarga, NoPudoValidar, urlLoginPortal } from '../../components/estados/index.js';
 import styles from './LoginPage.module.css';
 
 // Mismo diseno que el login del HRMS (migracion de diseno 2026-10-05): panel de
@@ -16,13 +17,14 @@ const BENEFICIOS = [
   { icono: FileSpreadsheet, texto: 'Cartera en mora y resumen' },
 ];
 
-// Login del portal (ruta absoluta del gateway, fuera del prefijo de esta app) y vuelta a Cartera despues de entrar.
-const URL_LOGIN_PORTAL = `/login?next=${encodeURIComponent(import.meta.env.BASE_URL)}`;
-
 export function LoginPage() {
-  const { login, modo, cargando } = useAuth();
+  const { login, modo, cargando, usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  // Login del portal (ruta absoluta del gateway, fuera del prefijo de esta app) y vuelta a la página de Cartera desde la que se
+  // llegó al login (o al inicio de Cartera si se entró directo).
+  const desde = location.state?.from;
+  const URL_LOGIN_PORTAL = urlLoginPortal(desde ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}${desde.pathname}${desde.search ?? ''}` : import.meta.env.BASE_URL);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [verPassword, setVerPassword] = useState(false);
@@ -67,30 +69,12 @@ export function LoginPage() {
     return () => {
       activo = false;
     };
-  }, [cargando, modo, detrasDelPortal]);
-  if (cargando || (modo === 'required' && detrasDelPortal && !sesionPortalValida)) return null;
-  if (sesionPortalValida) {
-    return (
-      <div role="alert" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center' }}>
-        <div style={{ maxWidth: 440 }}>
-          <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>Cartera no pudo validar tu sesión</h1>
-          <p style={{ margin: '0 0 16px', color: 'var(--color-ink-secondary)' }}>
-            Tu sesión del portal es válida, pero Cartera no pudo verificarla. Intenta de nuevo en unos minutos; si sigue igual, avisa a TI.
-          </p>
-          <a href="/">Volver al portal</a>
-        </div>
-      </div>
-    );
-  }
-  if (modo === 'required') {
-    return (
-      <div role="alert" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center' }}>
-        <p>
-          Cartera se abre desde el portal: <a href="https://portal.aed-it.com">portal.aed-it.com</a>
-        </p>
-      </div>
-    );
-  }
+  }, [cargando, modo, detrasDelPortal, URL_LOGIN_PORTAL]);
+  // Con la sesión ya abierta (p. ej. "Reintentar" tras validar) el login no tiene nada que hacer: vuelve a donde iba.
+  if (!cargando && usuario) return <Navigate to={desde?.pathname ?? '/'} replace />;
+  if (cargando || (modo === 'required' && detrasDelPortal && !sesionPortalValida)) return <ArranqueCarga />;
+  if (sesionPortalValida) return <NoPudoValidar onReintentar={() => window.location.reload()} />;
+  if (modo === 'required') return <AbrirDesdePortal />;
 
   return (
     <div className={styles.splitWrap}>

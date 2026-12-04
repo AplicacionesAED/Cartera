@@ -4,9 +4,9 @@
 // que cargan datos al montarse) solo se monta cuando se abre.
 import styles from './Tabs.module.css';
 
-export function Tabs({ tabs, value, onChange, ariaLabel = 'Secciones' }) {
+export function Tabs({ tabs, value, onChange, ariaLabel = 'Secciones', variante }) {
   return (
-    <div className={styles.tabs} role="tablist" aria-label={ariaLabel}>
+    <div className={`${styles.tabs} ${variante === 'borde' ? styles.borde : ''}`} role="tablist" aria-label={ariaLabel}>
       {tabs.map((tab) => {
         const activa = tab.key === value;
         return (

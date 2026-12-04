@@ -5,31 +5,14 @@
   font-family: var(--font-body);
   font-size: var(--text-label-size);
   font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
   padding: 3px 10px;
   border-radius: var(--radius-full);
   white-space: nowrap;
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: currentColor;
-}
-
 .success {
   background: var(--color-success-surface);
   color: var(--color-success-ink);
-}
-
-/* El punto SI usa el verde vibrante real de la marca (no el verde oscuro de
-   texto): es el "momento puntual" que el sistema de diseno reservo para el
-   acento vibrante -- ver la Rationed Brand Rule en DESIGN.md. */
-.success .dot {
-  background: var(--color-accent-vibrant);
 }
 
 .warning {

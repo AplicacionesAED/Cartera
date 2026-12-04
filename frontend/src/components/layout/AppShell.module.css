@@ -1,32 +1,29 @@
+/* Marco de la app (rediseno 2026-12-03, copia del de Bases Presupuestales y Recursos Humanos): menu lateral azul marino de 232 px con
+   el selector de proyecto, encabezado de 64 px y el contenido con su propio scroll (Lenis). Cartera no tiene boton principal en el
+   encabezado (no crea registros: los datos vienen de Zoho, HubSpot y la fiduciaria). */
 .shell {
-  display: grid;
-  grid-template-columns: 276px 1fr;
+  display: flex;
   height: 100dvh;
+  background: var(--color-bg);
 }
 
-/* Sidebar oscuro (rediseno 2026-10-02, pedido del usuario: "cambio drastico,
-   mas profesional"): azul marino de marca con un degradado muy sutil hacia
-   abajo, logo en blanco y el item activo con una barra de acento verde.
-   Sin overflow-y:auto a proposito: el panel flotante (.flyout) escapa del
-   ancho del sidebar con position:absolute, y un ancestro con overflow
-   (incluso solo en el eje Y) lo recortaria -- ver la nota de .flyout. */
 .sidebar {
-  position: relative;
-  background: linear-gradient(180deg, var(--color-brand-deep) 0%, color-mix(in srgb, var(--color-brand-deep) 82%, black) 100%);
-  color: #fff;
-  padding: 0;
+  flex: 0 0 232px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  padding: 16px 12px;
+  background: var(--color-brand-deep);
+  color: rgba(255, 255, 255, 0.72);
+  overflow-y: auto;
 }
 
 .brand {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 68px;
-  padding: 0 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 8px 20px;
+  text-decoration: none;
 }
 
 /* El logo es a color (degradado aed); sobre fondo oscuro se vuelve una
@@ -34,19 +31,10 @@
 .brandLogo {
   height: 26px;
   width: auto;
-  flex-shrink: 0;
   filter: brightness(0) invert(1);
 }
 
-.brandDivider {
-  width: 1px;
-  height: 18px;
-  background: rgba(255, 255, 255, 0.28);
-  flex-shrink: 0;
-}
-
 .brandName {
-  font-family: var(--font-body);
   font-weight: 600;
   font-size: var(--text-label-size);
   letter-spacing: 0.08em;
@@ -57,296 +45,85 @@
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 14px var(--space-lg);
 }
 
-.navSection {
-  margin: 0 0 6px;
-  padding: 0 12px;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.42);
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-/* Cada fila es la posicionador para su propio flyout (position:relative +
-   left:100% en .flyout) -- asi el panel siempre nace pegado a SU categoria
-   sin tener que calcular coordenadas en JS. */
-.navGroupRow {
-  position: relative;
+.bloqueSeparado {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-/* Se reusa tanto en un <button> (categorias, abren flyout) como en los
-   <NavLink> (navegan directo) -- text-decoration:none no afecta a los
-   <button> pero hace falta para el <a> que renderiza NavLink. */
-.navGroupButton {
-  position: relative;
+.item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  width: 100%;
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: var(--text-body-size);
-  color: rgba(255, 255, 255, 0.72);
-  background: none;
-  border: none;
-  padding: 11px 12px;
+  gap: 10px;
+  /* Igual que Contrataciones: cada entrada en una sola linea (con el contador al lado). */
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  cursor: pointer;
-  text-align: left;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 500;
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
-.navGroupButton:hover {
+.item:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
 
-/* El icono usa currentColor: sigue el color del texto en cada estado. */
-.navGroupLabel {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.navGroupLabel svg {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-}
-
-.navGroupButton:focus-visible {
-  outline: 2px solid var(--color-accent-vibrant);
-  outline-offset: 2px;
-}
-
-/* Activo: fondo claro translucido + barra de acento verde a la izquierda. */
-.navGroupButtonActive,
-.navGroupButtonActive:hover {
-  background: rgba(255, 255, 255, 0.13);
+.itemActivo,
+.itemActivo:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.14);
   color: #fff;
   font-weight: 600;
 }
 
-.navGroupButtonActive::before {
-  content: '';
-  position: absolute;
-  left: -14px;
-  top: 8px;
-  bottom: 8px;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
-  background: var(--color-accent-vibrant);
-}
-
-.chevron {
-  flex-shrink: 0;
-  color: rgba(255, 255, 255, 0.45);
-  transition: transform var(--duration-standard) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
-}
-
-.navGroupButton:hover .chevron {
-  color: inherit;
-  transform: translateX(2px);
-}
-
-.navGroupButtonActive .chevron {
-  color: inherit;
-}
-
-/* Panel flotante con los items reales de la categoria abierta -- nunca
-   empuja el contenido principal (position:absolute), aparece pegado al
-   borde derecho de su fila. Claro sobre el sidebar oscuro, para que lea como
-   una capa distinta. */
-.flyout {
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 0;
-  min-width: 240px;
-  z-index: var(--z-dropdown);
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-floating);
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  animation: flyoutIn var(--duration-standard) var(--ease-standard);
-}
-
-@keyframes flyoutIn {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .flyout {
-    animation: none;
-  }
-
-  .navGroupButton:hover .chevron {
-    transform: none;
-  }
-}
-
-.navItem {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: var(--text-body-size);
-  color: var(--color-ink-secondary);
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.navItem:hover {
-  background: var(--color-surface-sunken);
-  color: var(--color-ink);
-}
-
-.navItem:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
-.navItemActive,
-.navItemActive:hover {
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-weight: 600;
+.itemActivo svg {
+  color: #9db4ff;
 }
 
 .main {
+  flex: 1;
   min-width: 0;
-  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-/* Topbar (rediseno 2026-10-02): barra blanca de 68px (alineada con la del
-   logo en el sidebar), migas de pan a la izquierda y las acciones a la
-   derecha. Una linea fina de degradado de marca abajo como firma. */
 .topbar {
-  position: relative;
-  flex-shrink: 0;
+  flex: 0 0 64px;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-sm);
-  height: 68px;
-  padding: 0 var(--space-2xl);
-  background: #fff;
+  gap: 12px;
+  padding: 0 28px;
   border-bottom: 1px solid var(--color-border);
 }
 
-/* Migas de pan: grupo > pantalla actual. `margin-right: auto` las pega a la
-   izquierda (el topbar es flex-end). */
-.crumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-right: auto;
-  min-width: 0;
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
+.espacio {
+  flex: 1;
 }
 
-.crumb svg {
-  flex-shrink: 0;
-  color: var(--color-border-strong);
-}
-
-.crumbCurrent {
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
-  font-weight: 600;
-  color: var(--color-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.topbarDivider {
-  width: 1px;
-  height: 28px;
-  margin: 0 var(--space-sm);
-  background: var(--color-border-strong);
-}
-
-/* En movil el topbar hace wrap en vez de desbordarse por la izquierda (con
-   `justify-content: flex-end` el contenido que no cabe se corta por el lado
-   izquierdo, que es justo donde va el bloque de empresa del empleado, ver
-   EmpresaEmpleado.module.css). */
-@media (max-width: 640px) {
-  .topbar {
-    flex-wrap: wrap;
-    row-gap: var(--space-sm);
-    height: auto;
-    min-height: 68px;
-    padding: var(--space-sm) var(--space-md);
-  }
-
-  .crumb {
-    display: none;
-  }
-}
-
-.topbar::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--gradient-aed);
-}
-
-/* Engranaje de Accesos -- boton circular de 40px, igual que la campana. */
-.topbarIconLink {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.menuToggle {
+  display: none;
+  place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #fff;
   color: var(--color-ink-secondary);
-  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
-.topbarIconLink:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-ink);
-}
 
-.topbarIconLink:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-/* El scroll real vive aca (adentro de <main>, no en <main> mismo) porque
-   Lenis necesita ser dueno del elemento con overflow para suavizarlo -- ver
-   la Fluid Scroll Rule en DESIGN.md. */
 .scrollArea {
   flex: 1;
   min-width: 0;
@@ -356,163 +133,100 @@
      hacia abajo"): un hijo mas ancho de lo esperado escapaba
      horizontalmente en vez de quedar contenido aca. */
   overflow-x: hidden;
-  padding: var(--space-xl) var(--space-2xl);
-}
-
-.routeLoading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-ink-muted);
-  padding: var(--space-2xl) 0;
-}
-
-@media (max-width: 768px) {
-  .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
-
-  /* Un flyout que "flota a la derecha" no tiene a donde flotar en una
-     columna angosta -- en mobile el panel se abre EN LINEA debajo de su
-     categoria (position:static) en vez de superpuesto, y el sidebar entero
-     apila con su propio scroll y un alto tope. */
-  .sidebar {
-    max-height: 60vh;
-    overflow-y: auto;
-    gap: var(--space-md);
-  }
-
-  .navGroupButtonActive::before {
-    left: -14px;
-  }
-
-  .flyout {
-    position: static;
-    margin: 2px 0 var(--space-xs) 14px;
-    box-shadow: none;
-  }
-
-  .scrollArea {
-    padding: var(--space-lg) var(--space-md);
-  }
-}
-
-/* Pantallas de trabajo denso: sin sidebar fijo; se abre encima del contenido desde el boton de menu del topbar. */
-.shellSinSidebar {
-  --drawer-ms: 320ms;
-  --drawer-ease: cubic-bezier(0.32, 0.72, 0, 1);
-  grid-template-columns: 1fr;
-}
-
-.sidebarFlotante {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 276px;
-  z-index: var(--z-modal, 310);
-  max-height: none;
-  /* Sin overflow a proposito: el flyout (position:absolute, left:100%) sale del ancho del sidebar y un overflow lo recortaria. */
-  box-shadow: var(--shadow-floating);
-  /* Siempre montado: cerrado queda fuera de pantalla y sin foco (visibility), asi la salida tambien se anima. */
-  transform: translateX(-100%);
-  visibility: hidden;
-  transition: transform var(--drawer-ms) var(--drawer-ease), visibility 0s linear var(--drawer-ms);
-}
-
-.sidebarAbierto {
-  transform: none;
-  visibility: visible;
-  transition: transform var(--drawer-ms) var(--drawer-ease), visibility 0s;
+  padding: 28px;
 }
 
 .backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal-backdrop, 300);
-  border: 0;
-  background: color-mix(in srgb, var(--color-brand-deep) 45%, transparent);
-  cursor: pointer;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity var(--drawer-ms) var(--drawer-ease), visibility 0s linear var(--drawer-ms);
+  display: none;
 }
 
-.backdropAbierto {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity var(--drawer-ms) var(--drawer-ease), visibility 0s;
+/* Pantallas angostas: el menu sale de la fila y se abre encima del contenido. */
+@media (max-width: 1023px) {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 232px;
+    z-index: var(--z-modal);
+    transform: translateX(-100%);
+    transition: transform var(--duration-standard) var(--ease-standard);
+  }
+
+  .sidebarAbierto {
+    transform: none;
+    box-shadow: var(--shadow-modal);
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal-backdrop);
+    border: 0;
+    background: rgba(16, 24, 40, 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-standard) var(--ease-standard);
+  }
+
+  .backdropAbierto {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .menuToggle {
+    display: grid;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .scrollArea {
+    padding: 16px;
+  }
 }
 
-.menuToggle {
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .backdrop {
+    transition: none;
+  }
+}
+
+
+/* Selector de proyecto (Baía Kristal / Oliv) bajo el logo: control segmentado dentro del menu oscuro, como el mockup. */
+.proyectos {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  margin-right: var(--space-sm);
+  gap: 2px;
+  margin: 0 4px 12px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.proyecto {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 6px;
   border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  color: var(--color-ink-secondary);
-  cursor: pointer;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
   transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
-.menuToggle:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-ink);
-}
-
-.menuToggle:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-@media (max-width: 768px) {
-  .shellSinSidebar {
-    grid-template-rows: 1fr;
-  }
-
-  /* En movil el flyout se abre en linea (static), asi que aqui si hace falta el scroll propio del panel. */
-  .sidebarFlotante {
-    overflow-y: auto;
-  }
-}
-
-/* Sin movimiento: solo un fundido (sin desplazamiento), igual de pausado para que no se sienta un corte. */
-@media (prefers-reduced-motion: reduce) {
-  .sidebarFlotante,
-  .sidebarAbierto {
-    transform: none;
-    opacity: 0;
-    transition: opacity var(--drawer-ms) ease, visibility 0s linear var(--drawer-ms);
-  }
-
-  .sidebarAbierto {
-    opacity: 1;
-    transition: opacity var(--drawer-ms) ease, visibility 0s;
-  }
-}
-
-/* Contador de solicitudes pendientes (Aprobaciones). */
-.navBadge {
-  min-width: 22px;
-  padding: 1px 7px;
-  margin-left: auto;
-  margin-right: 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-vibrant);
-  color: var(--color-brand-deep);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
-}
-
-.navItem .navBadge {
-  margin-right: 0;
-  background: var(--color-danger-ink);
+.proyecto:hover {
   color: #fff;
+}
+
+.proyectoActivo,
+.proyectoActivo:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-weight: 600;
 }

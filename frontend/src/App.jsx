@@ -1,7 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { ProtectedRoute } from './auth/ProtectedRoute.jsx';
+import { ArranqueCarga, ErrorBoundary, PaginaNoEncontrada, SinPermiso } from './components/estados/index.js';
+import { primeraSeccionConfiguracion } from './components/layout/AccesosLayout.jsx';
+import { useAuth } from './auth/AuthContext.jsx';
 
 // Cada ruta es su propio chunk (ver "Lazy loading de rutas" en
 // ARQUITECTURA-FRONTEND.md) -- los componentes son named exports, no
@@ -79,6 +82,21 @@ const OlivResumenPage = lazyNamed(() => import('./features/oliv/OlivResumenPage.
 const OlivDashboardPage = lazyNamed(() => import('./features/oliv/OlivDashboardPage.jsx'), 'OlivDashboardPage');
 const OlivCarteraMoraPage = lazyNamed(() => import('./features/oliv/OlivCarteraMoraPage.jsx'), 'OlivCarteraMoraPage');
 
+// Rutas viejas de Configuracion (/accesos/*): llevan a la misma pantalla bajo /configuracion, con el mismo id y la misma consulta
+// (?rol=). El Historial pasa de /accesos/usuarios/historial a /configuracion/historial.
+function RedirigirAConfiguracion() {
+  const { pathname, search } = useLocation();
+  const resto = pathname.replace(/^\/accesos/, '').replace(/^\/usuarios\/historial$/, '/historial');
+  return <Navigate to={`/configuracion${resto}${search}`} replace />;
+}
+
+// /configuracion sola: la primera seccion que la cuenta puede abrir (la misma a la que lleva la entrada del menu).
+function InicioConfiguracion() {
+  const { usuario } = useAuth();
+  const seccion = primeraSeccionConfiguracion(usuario);
+  return seccion ? <Navigate to={seccion.to} replace /> : <SinPermiso />;
+}
+
 export default function App() {
   return (
     // Suspense unico a este nivel -- cubre /login y /cambiar-password, que
@@ -86,7 +104,10 @@ export default function App() {
     // <Suspense> interno (ver AppShell.jsx). El de AppShell sigue existiendo
     // para las rutas de adentro (permite loading mas granular al navegar
     // entre paginas ya con el shell montado, sin re-mostrar este fallback).
-    <Suspense fallback={null}>
+    // Fuera del marco un fallo o la carga de una ruta muestran el estandar de estados; dentro, AppShell pone su propio limite de
+    // error y su esqueleto.
+    <ErrorBoundary>
+    <Suspense fallback={<ArranqueCarga />}>
       <Routes>
         <Route path="login" element={<LoginPage />} />
         <Route element={<ProtectedRoute />}>
@@ -101,20 +122,22 @@ export default function App() {
                 proyectos). Frentes/Sincronizacion no se pidio desglosarlas,
                 siguen soloAdmin. */}
             <Route element={<ProtectedRoute permiso="accesos-usuarios" />}>
-              <Route path="accesos/usuarios" element={<UsuariosListPage />} />
-              <Route path="accesos/usuarios/nuevo" element={<UsuarioFormPage mode="crear" />} />
-              <Route path="accesos/usuarios/:id/editar" element={<UsuarioFormPage mode="editar" />} />
-              <Route path="accesos/usuarios/historial" element={<HistorialPage />} />
+              <Route path="configuracion/usuarios" element={<UsuariosListPage />} />
+              <Route path="configuracion/usuarios/nuevo" element={<UsuarioFormPage mode="crear" />} />
+              <Route path="configuracion/usuarios/:id/editar" element={<UsuarioFormPage mode="editar" />} />
+              <Route path="configuracion/historial" element={<HistorialPage />} />
             </Route>
             <Route element={<ProtectedRoute permiso="accesos-roles" />}>
-              <Route path="accesos/roles" element={<RolesPage />} />
-              <Route path="accesos/roles/nuevo" element={<RolFormPage />} />
-              <Route path="accesos/roles/:id/editar" element={<RolDetallePage />} />
+              <Route path="configuracion/roles" element={<RolesPage />} />
+              <Route path="configuracion/roles/nuevo" element={<RolFormPage />} />
+              <Route path="configuracion/roles/:id/editar" element={<RolDetallePage />} />
             </Route>
             <Route element={<ProtectedRoute soloAdmin />}>
-              <Route path="accesos/frentes" element={<ConfiguracionFrentesPage />} />
-              <Route path="accesos/sincronizacion" element={<SincronizacionPage />} />
+              <Route path="configuracion/frentes" element={<ConfiguracionFrentesPage />} />
+              <Route path="configuracion/sincronizacion" element={<SincronizacionPage />} />
             </Route>
+            <Route path="configuracion" element={<InicioConfiguracion />} />
+            <Route path="accesos/*" element={<RedirigirAConfiguracion />} />
             <Route path="inventario" element={<InventarioPage />} />
             <Route path="inventario/exportar" element={<ExportarInmueblesBKPage />} />
             <Route path="inventario/:id" element={<InventarioPage />} />
@@ -146,9 +169,12 @@ export default function App() {
             <Route path="oliv/cartera-mora" element={<OlivCarteraMoraPage />} />
             <Route path="oliv/encargos/:id" element={<OlivEncargoHojasPage />} />
             <Route path="oliv/encargos/:id/hojas/:hojaId" element={<OlivHojaViewerPage />} />
+            {/* Cualquier otra ruta: "No encontramos esta página" dentro del marco (antes quedaba en blanco). */}
+            <Route path="*" element={<PaginaNoEncontrada />} />
           </Route>
         </Route>
       </Routes>
     </Suspense>
+    </ErrorBoundary>
   );
 }

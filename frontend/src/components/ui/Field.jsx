@@ -27,8 +27,16 @@ export function TextInput({ className = '', invalid, ...props }) {
   return <input className={`${styles.control} ${invalid ? styles.invalid : ''} ${className}`} {...props} />;
 }
 
+// Textarea con auto-crecimiento vertical y SIN resize manual: truco CSS-only "grid + `::after` replicado" (un
+// pseudo-elemento invisible replica el texto via `data-replicated-value` y comparte el `grid-area` del <textarea>
+// real, asi que el alto del grid es el que el texto necesita, sin JS de medicion). `rows` fija el alto MINIMO. Todos
+// los textareas del producto pasan por aqui. Ver `.growWrap` en Field.module.css.
 export function Textarea({ className = '', invalid, ...props }) {
-  return <textarea className={`${styles.control} ${invalid ? styles.invalid : ''} ${className}`} {...props} />;
+  return (
+    <div className={styles.growWrap} data-replicated-value={props.value ?? ''}>
+      <textarea className={`${styles.control} ${invalid ? styles.invalid : ''} ${className}`} {...props} />
+    </div>
+  );
 }
 
 export function Select({ className = '', invalid, children, ...props }) {

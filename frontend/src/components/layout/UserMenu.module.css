@@ -1,111 +1,95 @@
+/* Cuenta al pie del menu lateral (fondo azul marino). */
 .container {
   position: relative;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .trigger {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  padding: 0 12px 0 5px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border-strong);
-  background: #fff;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: left;
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
 }
 
-.trigger:hover {
-  background: var(--color-surface-sunken);
-}
-
-.trigger:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--color-brand-deep), var(--color-primary));
-  color: var(--color-primary-ink-on);
-  font-family: var(--font-display);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
   font-size: 0.8125rem;
   font-weight: 600;
-  flex-shrink: 0;
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .name {
-  font-family: var(--font-body);
+  color: #fff;
   font-weight: 600;
-  font-size: var(--text-data-size);
-  color: var(--color-ink);
   white-space: nowrap;
-  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.rol {
+  font-size: var(--text-label-size);
+}
+
 .caret {
-  color: var(--color-ink-muted);
   flex-shrink: 0;
 }
 
 .panel {
   position: absolute;
-  top: calc(100% + var(--space-sm));
+  left: 0;
   right: 0;
-  width: 260px;
+  bottom: calc(100% - 4px);
   z-index: var(--z-dropdown);
+  padding: 6px;
   background: #fff;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-floating);
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-xs);
-  animation: panelIn var(--duration-standard) var(--ease-standard);
-}
-
-@keyframes panelIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel {
-    animation: none;
-  }
+  color: var(--color-ink);
 }
 
 .panelHeader {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-sm) var(--space-md);
+  padding: 8px 10px 10px;
   border-bottom: 1px solid var(--color-border);
-  margin-bottom: var(--space-xs);
+  margin-bottom: 4px;
 }
 
 .panelName {
-  font-family: var(--font-body);
   font-weight: 600;
-  font-size: var(--text-body-size);
-  color: var(--color-ink);
 }
 
 .panelEmail {
-  font-size: var(--text-label-size);
+  font-size: var(--text-data-size);
   color: var(--color-ink-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -114,22 +98,21 @@
 .item {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 10px;
   width: 100%;
-  padding: 10px var(--space-md);
-  border-radius: var(--radius-sm);
-  border: none;
-  background: none;
-  font-family: var(--font-body);
-  font-size: var(--text-body-size);
-  color: var(--color-ink-secondary);
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 500;
   text-decoration: none;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
 .item:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-ink);
+  background: var(--color-surface-sunken);
 }

@@ -1,0 +1,216 @@
+/* Lista en tarjeta "Registro" (rediseño 2026-12-02, mismo patrón que Evaluaciones): cifras de la franja, fila de herramientas con
+   buscador, selectores compactos, "Más filtros" y limpiar, celdas de dos líneas y paginador compacto del pie. */
+
+/* Valor de la franja de cifras: 30 px el primero, 22 px los demás (como el mockup). */
+.cifra {
+  margin-top: 6px;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.cifraChica {
+  margin-top: 8px;
+  font-size: 1.375rem;
+}
+
+.cifraPildora {
+  margin-top: 10px;
+}
+
+.kpiNota {
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cifraPildora + .kpiNota {
+  margin-top: 8px;
+}
+
+/* Fila de herramientas bajo el título de la tarjeta: buscador, estado, "Más filtros" y limpiar (controles de 36 px). */
+.herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 22px 14px;
+}
+
+.buscador {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  max-width: 380px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  color: var(--color-ink-muted);
+}
+
+.buscador:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+
+.buscador input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+}
+
+.selector {
+  /* Contratacion: index.css da width 100% a los select; aqui van al ancho de su texto. */
+  width: auto;
+  max-width: 240px;
+  height: 40px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none'%3E%3Cpath d='M3.5 5.25L7 8.75L10.5 5.25' stroke='%23667085' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+  appearance: none;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.selector:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.boton:hover,
+.boton[aria-expanded='true'] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.contador {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.limpiar {
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.limpiar:hover {
+  text-decoration: underline;
+}
+
+/* Panel de "Más filtros": campos en rejilla, dentro de la tarjeta. */
+.masFiltros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px 16px;
+  padding: 14px 22px 16px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* Celdas */
+.nombre {
+  font-weight: 500;
+  color: var(--color-ink);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nombre:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.secundario {
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.frente {
+  color: var(--color-ink-secondary);
+}
+
+.puntaje {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+
+
+
+
+/* Pie: "Mostrando N de M evaluaciones" y, si hay más de una página, el paginador compacto. */
+.paginas {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paginas button {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+  cursor: pointer;
+}
+
+.paginas button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
