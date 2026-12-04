@@ -1,66 +1,23 @@
-/* Arbol de Fechas de entrega: Frente > Torre > Piso (desplegables). */
-
-.barra {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-md);
-}
-
-.buscador {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 260px;
-  min-height: 44px;
-  padding: 0 14px;
-  background: var(--color-surface-sunken);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink-muted);
-}
-
-.buscador input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  font: inherit;
-  color: var(--color-ink);
-}
-
-.resumen {
-  color: var(--color-ink-muted);
-  font-size: var(--text-data-size);
-}
-
-.barraAcciones {
-  display: flex;
-  gap: var(--space-sm);
-  margin-left: auto;
-}
+/* Arbol de Fechas de entrega: Frente > Torre > Piso (desplegables).
+   Rediseño 2026-12-03 (mockup "Frentes"): filas planas dentro de la tarjeta de lista, separadas por una linea; las torres y los
+   pisos sangrados y con fondo apenas gris. */
 
 .estado {
   margin: 0;
-  padding: var(--space-lg);
+  padding: 24px 22px;
   text-align: center;
   color: var(--color-ink-muted);
   font-size: var(--text-data-size);
+  border-top: 1px solid var(--color-border);
 }
 
-.lista {
+.espacio {
+  flex: 1;
+}
+
+.arbol {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-}
-
-/* Cada frente es una tarjeta */
-.nodo {
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
 .fila {
@@ -68,14 +25,28 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
-  padding: 12px 20px;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 8px 22px;
+  border-top: 1px solid var(--color-border);
+  background: #fff;
+}
+
+.filaTorre {
+  padding-left: 48px;
+  background: var(--color-surface);
+}
+
+.filaPiso {
+  padding-left: 84px;
+  background: var(--color-surface);
 }
 
 .toggle {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  gap: 4px 10px;
   flex: 1 1 280px;
   min-width: 0;
   padding: 4px 0;
@@ -92,6 +63,20 @@
   color: var(--color-primary);
 }
 
+.toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
 .chevron {
   flex-shrink: 0;
   color: var(--color-ink-muted);
@@ -104,14 +89,16 @@
 }
 
 .nombre {
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
   font-weight: 600;
   color: var(--color-ink);
 }
 
 .nombreTorre {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.nombrePiso {
   color: var(--color-ink);
 }
 
@@ -120,56 +107,18 @@
   font-size: var(--text-data-size);
 }
 
-/* Torres y pisos: sangria + guia vertical a la izquierda */
-.hijos {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.nodoTorre + .nodoTorre {
-  border-top: 1px solid var(--color-border);
-}
-
-.nodoTorre > .fila {
-  padding-left: 44px;
-}
-
-.pisos {
-  display: flex;
-  flex-direction: column;
-  margin: 0 20px 12px 64px;
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.filaPiso {
-  padding: 8px 16px;
-}
-
-.filaPiso + .filaPiso {
-  border-top: 1px solid var(--color-border);
-}
-
-.nombrePiso {
-  color: var(--color-ink);
-  font-size: var(--text-data-size);
-  font-weight: 500;
-}
-
 .fechaControl {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 8px;
 }
 
 .fechaInput {
-  min-height: 40px;
-  padding: 0 12px;
+  width: 160px;
+  height: 36px;
+  padding: 0 10px;
   background: #fff;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-input);
   border-radius: var(--radius-md);
   font: inherit;
   color: var(--color-ink);
@@ -181,7 +130,26 @@
 }
 
 .bloqueado {
+  max-width: 330px;
   color: var(--color-ink-muted);
-  font-size: var(--text-label-size);
-  font-style: italic;
+  font-size: var(--text-data-size);
+  text-align: right;
+}
+
+@media (max-width: 700px) {
+  .filaTorre {
+    padding-left: 34px;
+  }
+  .filaPiso {
+    padding-left: 50px;
+  }
+  .bloqueado {
+    text-align: left;
+  }
+}
+
+/* Nota de la franja de cifras en varias lineas (la comun la corta con "…"). */
+.notaLibre.notaLibre {
+  white-space: normal;
+  overflow: visible;
 }

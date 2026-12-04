@@ -1,74 +1,285 @@
-/* Solo lo propio de Sincronización (progreso, estados y lista de torres). El resto
-   del diseño de Accesos vive en Usuarios.module.css. */
+/* Piezas propias de las pantallas de Configuracion (rediseño 2026-12-03, mockups aprobados). Lo comun (titulo de seccion, barra
+   masiva, fichas, cuadro del rol) vive en components/layout/AccesosLayout.module.css; las listas usan Pagina/Registro.module.css. */
 
-.progressTrack {
-  width: 100%;
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
-  overflow: hidden;
+/* Barra gris de las filas esqueleto (FilasEsqueleto.jsx). */
+.esqueleto {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-border) 25%, var(--color-surface-sunken) 50%, var(--color-border) 75%);
+  background-size: 200% 100%;
+  animation: brillo 1.4s ease-in-out infinite;
 }
 
-.progressFill {
-  height: 100%;
-  border-radius: var(--radius-full);
-  background: var(--color-brand-deep);
-  transition: width var(--duration-standard) var(--ease-standard);
+@keyframes brillo {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
 }
 
-.progressText {
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+  }
+}
+
+/* Celda de persona del Historial: avatar de 30 px y nombre. */
+.persona {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatarChico {
+  width: 30px;
+  height: 30px;
+  font-size: 0.75rem;
+}
+
+.personaNombre {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+/* Accion del Historial: etiqueta y, al lado, que cambio. */
+.accion {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.accionTexto {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-secondary);
+}
+
+/* "Lo que podra hacer con la seleccion actual": una fila por proyecto (nombre + "N de M modulos" | pastillas). */
+.resumenFila {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.resumenProyecto {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.resumenProyecto > :first-child {
+  font-weight: 600;
+}
+
+.resumenProyecto > :last-child {
   font-size: var(--text-data-size);
   color: var(--color-ink-muted);
 }
 
-.statusOk {
+.resumenNota {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 600px) {
+  .resumenFila {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Cuenta activa: casilla y su explicacion debajo. */
+.casillaConAyuda {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.casillaConAyuda > p {
+  margin: 0 0 0 28px;
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+}
+
+/* Boton "Generar contraseña aleatoria" con su nota debajo. */
+.botonConNota {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.botonConNota > span {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+}
+
+/* Tarjeta "Eliminar rol" del detalle del rol. */
+.zonaPeligro {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 16px 24px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.zonaPeligro strong {
+  display: block;
+}
+
+.zonaPeligro span {
+  color: var(--color-ink-secondary);
+}
+
+/* ---------- Sincronizacion ---------- */
+.fuentes {
+  display: flex;
+  flex-direction: column;
+}
+
+.fuenteFila {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) 120px minmax(170px, 1fr) 240px;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 16px 22px;
+  border-top: 1px solid var(--color-border);
+}
+
+.fuenteCabeza {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink-secondary);
+  font-weight: 500;
+}
+
+.fuenteNombre {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fuenteIcono {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+}
+
+.fuenteTitulo {
+  font-weight: 600;
+}
+
+.fuenteDescripcion {
+  display: block;
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+}
+
+.fuenteAccion {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.alDerecha {
+  text-align: right;
+}
+
+/* Error de la ultima corrida, a todo el ancho bajo la fila. */
+.fuenteError {
+  grid-column: 1 / -1;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-danger-surface);
+  color: var(--color-danger-ink);
+  font-size: var(--text-data-size);
+  overflow-wrap: anywhere;
+}
+
+/* Resultado de la corrida recien hecha desde esta pantalla. */
+.fuenteAviso {
+  grid-column: 1 / -1;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-success-surface);
   color: var(--color-success-ink);
   font-size: var(--text-data-size);
 }
 
-.statusError {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  color: var(--color-danger-ink);
-  font-size: var(--text-data-size);
+@media (max-width: 900px) {
+  .fuenteFila {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .fuenteCabeza {
+    display: none;
+  }
+  .fuenteNombre {
+    grid-column: 1 / -1;
+  }
+  .fuenteAccion {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
 }
 
-.statusWarning {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  color: var(--color-warning-ink);
-  font-size: var(--text-data-size);
-}
-
-.spin {
-  animation: accesos-spin 1s linear infinite;
-}
-
-@keyframes accesos-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.torreLista {
+/* Encabezado de las fichas nuevas ("Crear usuario", "Crear rol"): titulo de 22 px y una frase debajo. */
+.encabezadoFicha {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 180px;
-  overflow-y: auto;
 }
 
-.torreFila {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--text-data-size);
+.encabezadoFicha h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.encabezadoFicha p {
+  margin: 0;
   color: var(--color-ink-secondary);
-  padding: 4px var(--space-sm);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
+}
+
+/* Progreso de la corrida en curso, a todo el ancho bajo la fila. */
+.fuenteProgreso {
+  grid-column: 1 / -1;
+}
+
+/* Contenido de los botones con icono (Sincronizar, Reconstruir) y enlaces con forma de boton. */
+.botonInterior {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.enlaceBoton {
+  text-decoration: none;
+}
+
+/* Selectores de la lista de Usuarios: mas angostos que los generales para que buscador y filtros quepan en una fila (mockup). */
+.selectorCompacto.selectorCompacto {
+  max-width: 190px;
+}
+
+/* Nota de la franja de cifras en varias lineas (la comun la corta con "…"). */
+.notaLibre.notaLibre {
+  white-space: normal;
+  overflow: visible;
 }

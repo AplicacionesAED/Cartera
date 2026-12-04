@@ -7,6 +7,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const ApiError = require('../../utils/ApiError');
 const { ok } = require('../../utils/ApiResponse');
 const { progresoSync } = require('../../utils/progresoSync');
+const controller = require('./sync.controller');
 
 const router = express.Router();
 
@@ -34,5 +35,9 @@ router.post(
     ok(res, { cancelando: aceptado, message: aceptado ? 'Cancelando: se detendrá en el siguiente punto seguro y conservará lo ya guardado' : 'No hay una sincronización en curso que se pueda cancelar' });
   })
 );
+
+// Configuracion > Sincronizacion (solo administradores, como la pantalla): estado guardado de las fuentes e historial de corridas.
+router.get('/fuentes', requireAuth, requireAdmin, controller.fuentes);
+router.get('/historial', requireAuth, requireAdmin, controller.historial);
 
 module.exports = router;

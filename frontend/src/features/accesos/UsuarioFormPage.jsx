@@ -4,31 +4,70 @@
 // cuentas de empleado: los roles son siempre de staff y ADMIN es un rol
 // asignable más. Se conserva "Eliminar permanentemente" (solo cuentas ya
 // desactivadas), que el HRMS no tiene.
+// Rediseño 2026-12-03 (mockups "Crear usuario" y "Editar usuario"): cabecera de ficha, tarjetas de Ficha.jsx, roles en chips, lo
+// que podrá hacer agrupado por proyecto y barra de acciones abajo; estados de carga/no existe/error del kit.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Info, KeyRound, Trash2 } from 'lucide-react';
 import { BackLink } from '../../components/ui/BackLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Field, TextInput } from '../../components/ui/Field.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Checkbox } from '../../components/ui/Checkbox.jsx';
-import { CheckboxGroup } from '../../components/ui/CheckboxGroup.jsx';
+import { BarraAcciones, CabeceraFicha, ChipsSeleccion, Tarjeta, campoFicha, gridCampos } from '../../components/ui/Ficha.jsx';
 import { createUsuario, generarPasswordUsuario, getUsuario, removeUsuarioDefinitivo, updateUsuario } from '../../api/usuarios.js';
 import { listRoles } from '../../api/roles.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { MODULOS_POR_PROYECTO } from '../../config/modulosPorProyecto.js';
 import { AccesosLayout } from '../../components/layout/AccesosLayout.jsx';
-import layoutStyles from '../../components/layout/WizardLayout.module.css';
-import { iniciales, fmtFecha, fmtAcceso } from './usuarioUtils.js';
-import styles from './Usuarios.module.css';
+import { CargaDetalle, ErrorCarga, RegistroNoEncontrado, useAvisos, useConfirmar } from '../../components/estados/index.js';
+import { iniciales, fmtFechaCorta, fmtAcceso } from './usuarioUtils.js';
+import p from '../../components/ui/Pagina.module.css';
+import a from '../../components/layout/AccesosLayout.module.css';
+import s from './Accesos.module.css';
 
-const PASSWORD_HELP = 'Mínimo 8 caracteres, incluye una mayúscula, un número y un carácter especial (!@#$%…).';
+const PASSWORD_HELP = 'Mínimo 8 caracteres, con una mayúscula, un número y un carácter especial (!@#$%…).';
 
 const EMPTY_FORM = { nombre: '', email: '', password: '', roles: [], activo: true };
 
-// slug de módulo -> "Proyecto · Módulo", para mostrar qué otorgan los roles elegidos.
-const ETIQUETAS_MODULOS = Object.fromEntries(
-  MODULOS_POR_PROYECTO.flatMap((grupo) => grupo.items.map((item) => [item.key, `${grupo.proyecto} · ${item.label}`]))
-);
+// Lo que podrán abrir los roles elegidos, una fila por proyecto: "N de M módulos" y los módulos en pastillas.
+function ResumenPorProyecto({ permisos, esAdmin }) {
+  return (
+    <div className={a.resumenPermisos}>
+      <div>
+        <strong>Lo que podrá hacer con la selección actual</strong>
+        <div className={s.resumenNota}>Los permisos van por proyecto: cada rol abre módulos de Baía Kristal, de Oliv o de Configuración.</div>
+      </div>
+      <div>
+        {MODULOS_POR_PROYECTO.map(({ proyecto, items }) => {
+          const abiertos = esAdmin ? items : items.filter((item) => permisos.includes(item.key));
+          return (
+            <div key={proyecto} className={s.resumenFila}>
+              <span className={s.resumenProyecto}>
+                <span>{proyecto}</span>
+                <span>
+                  {abiertos.length} de {items.length} módulos
+                </span>
+              </span>
+              {abiertos.length === 0 ? (
+                <span className={s.resumenNota}>Sin acceso</span>
+              ) : (
+                <span className={a.insignias}>
+                  {abiertos.map((item) => (
+                    <span key={item.key} className={a.pildoraPermiso}>
+                      {item.label}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {esAdmin && <span className={a.ayuda}>Acceso total al sistema (rol de administrador).</span>}
+    </div>
+  );
+}
 
 export function UsuarioFormPage({ mode }) {
   const isEdit = mode === 'editar';
@@ -49,6 +88,12 @@ export function UsuarioFormPage({ mode }) {
   const [requisitosFaltantes, setRequisitosFaltantes] = useState(null);
   const [generando, setGenerando] = useState(false);
   const [passwordGenerada, setPasswordGenerada] = useState(null);
+  // Al editar: la cuenta no existe (404) o no se pudo cargar (red/servidor, con Reintentar).
+  const [noExiste, setNoExiste] = useState(false);
+  const [errorCarga, setErrorCarga] = useState(null);
+  const [intento, setIntento] = useState(0);
+  const avisos = useAvisos();
+  const confirmar = useConfirmar();
 
   useEffect(() => {
     listRoles()
@@ -58,14 +103,17 @@ export function UsuarioFormPage({ mode }) {
       });
 
     if (!isEdit) return;
+    setLoading(true);
+    setErrorCarga(null);
+    setNoExiste(false);
     getUsuario(id)
       .then((res) => {
         setUsuarioEditado(res.data);
         setForm((prev) => ({ ...prev, nombre: res.data.nombre, email: res.data.email, roles: res.data.roles, activo: res.data.activo }));
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => (err.status === 404 || err.status === 400 || err.status === 422 ? setNoExiste(true) : setErrorCarga(err.message)))
       .finally(() => setLoading(false));
-  }, [isEdit, id]);
+  }, [isEdit, id, intento]);
 
   const opcionesRoles = useMemo(() => rolesCatalogo.map((rol) => ({ value: rol.nombre, label: rol.nombre })), [rolesCatalogo]);
   const permisosPorRol = useMemo(() => Object.fromEntries(rolesCatalogo.map((rol) => [rol.nombre, rol.permisos ?? []])), [rolesCatalogo]);
@@ -106,7 +154,8 @@ export function UsuarioFormPage({ mode }) {
       } else {
         await createUsuario({ nombre: form.nombre, email: form.email, password: form.password, roles: form.roles });
       }
-      navigate('/accesos/usuarios');
+      avisos.exito(isEdit ? 'Usuario guardado' : 'Usuario creado');
+      navigate('/configuracion/usuarios');
     } catch (err) {
       setError(err.message);
       setFieldErrors(err.details?.fieldErrors ?? {});
@@ -116,12 +165,18 @@ export function UsuarioFormPage({ mode }) {
   }
 
   async function handleEliminarDefinitivo() {
-    if (!window.confirm(`¿Eliminar permanentemente a ${usuarioEditado?.nombre}? Esta acción no se puede deshacer.`)) return;
+    const ok = await confirmar({
+      titulo: `¿Eliminar permanentemente a ${usuarioEditado?.nombre}?`,
+      texto: 'Se borra la cuenta; su historial de cambios se conserva. Esta acción no se puede deshacer.',
+      boton: 'Eliminar',
+    });
+    if (!ok) return;
     setEliminando(true);
     setError(null);
     try {
       await removeUsuarioDefinitivo(id);
-      navigate('/accesos/usuarios');
+      avisos.exito('Usuario eliminado');
+      navigate('/configuracion/usuarios');
     } catch (err) {
       setError(err.message);
       setEliminando(false);
@@ -130,115 +185,125 @@ export function UsuarioFormPage({ mode }) {
 
   if (loading) {
     return (
-      <div className={styles.page}>
-        <AccesosLayout>
-          <div className={styles.loadingState}>Cargando...</div>
-        </AccesosLayout>
-      </div>
+      <AccesosLayout>
+        <CargaDetalle />
+      </AccesosLayout>
+    );
+  }
+
+  if (noExiste) {
+    return (
+      <AccesosLayout>
+        <RegistroNoEncontrado titulo="Este usuario no existe o fue eliminado" volverA="/configuracion/usuarios" textoVolver="Volver a usuarios" />
+      </AccesosLayout>
+    );
+  }
+
+  if (errorCarga) {
+    return (
+      <AccesosLayout>
+        <BackLink to="/configuracion/usuarios">Usuarios</BackLink>
+        <ErrorCarga titulo="No se pudo cargar el usuario." mensaje={errorCarga} onReintentar={() => setIntento((n) => n + 1)} />
+      </AccesosLayout>
     );
   }
 
   const esAdmin = rolesCatalogo.some((rol) => rol.es_admin && form.roles.includes(rol.nombre)) || form.roles.includes('ADMIN');
   const permisosEfectivos = [...new Set(form.roles.flatMap((rol) => permisosPorRol[rol] ?? []))];
   const esMismaCuenta = usuarioActual?.id === usuarioEditado?.id;
+  const puedeEliminar = isEdit && usuarioEditado?.activo === false && !esMismaCuenta;
 
-  const errorBanner = error && (
-    <div className={styles.formError} role="alert">
-      <div>
-        {error}
-        {requisitosFaltantes && (
-          <ul>
-            {requisitosFaltantes.map((req) => (
-              <li key={req}>{req}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
+  const ayudaContrasena = isEdit
+    ? usuarioEditado?.debe_cambiar_password
+      ? 'Esta persona aún no ha cambiado su contraseña inicial. Deja el campo en blanco para conservarla.'
+      : 'Deja el campo en blanco para conservar la contraseña actual.'
+    : 'La persona deberá cambiarla en su primer inicio de sesión.';
 
   return (
-    <div className={styles.page}>
-      <AccesosLayout>
-        <BackLink to="/accesos/usuarios">Usuarios</BackLink>
+    <AccesosLayout>
+      <BackLink to="/configuracion/usuarios">Usuarios</BackLink>
 
-        {isEdit && usuarioEditado ? (
-          <section className={layoutStyles.hero}>
-            <div className={layoutStyles.heroAvatar}>{iniciales(usuarioEditado.nombre)}</div>
-            <div className={layoutStyles.heroInfo}>
-              <h1 className={layoutStyles.heroName}>{usuarioEditado.nombre}</h1>
-              <p className={layoutStyles.heroRole}>{usuarioEditado.email}</p>
-              <p className={layoutStyles.heroMeta}>
-                Cuenta creada el {fmtFecha(usuarioEditado.creado_en)} · Último acceso: {fmtAcceso(usuarioEditado.ultimo_acceso) ?? 'nunca ha iniciado sesión'}
-              </p>
-            </div>
-            <div className={layoutStyles.heroSide}>
-              <Badge variant={usuarioEditado.activo ? 'success' : 'neutral'} dot={usuarioEditado.activo}>
-                {usuarioEditado.activo ? 'Activo' : 'Inactivo'}
-              </Badge>
-              <Badge variant={usuarioEditado.debe_cambiar_password ? 'warning' : 'success'}>
+      {isEdit && usuarioEditado ? (
+        <CabeceraFicha
+          nivel="h2"
+          iniciales={iniciales(usuarioEditado.nombre)}
+          titulo={usuarioEditado.nombre}
+          pildora={
+            <>
+              <Badge variant={usuarioEditado.activo ? 'success' : 'neutral'}>{usuarioEditado.activo ? 'Activo' : 'Inactivo'}</Badge>
+              <Badge variant={usuarioEditado.debe_cambiar_password ? 'warning' : 'neutral'}>
                 {usuarioEditado.debe_cambiar_password ? 'Primer ingreso pendiente' : 'Primer ingreso completado'}
               </Badge>
-            </div>
-          </section>
-        ) : (
-          <div>
-            <h1 className={styles.title}>Crear usuario</h1>
-            <p className={styles.subtitle}>Da acceso al sistema a una persona y elige los roles que definen a qué módulos entra.</p>
-          </div>
-        )}
+            </>
+          }
+          meta={[
+            usuarioEditado.email,
+            usuarioEditado.creado_en ? `Creada el ${fmtFechaCorta(usuarioEditado.creado_en)}` : null,
+            `Último acceso ${fmtAcceso(usuarioEditado.ultimo_acceso)?.replace(/^(Hoy|Ayer)/, (m) => m.toLowerCase()) ?? 'nunca'}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        />
+      ) : (
+        <div className={s.encabezadoFicha}>
+          <h2>Crear usuario</h2>
+          <p>Da acceso a Cartera a una persona y elige los roles que definen qué módulos puede abrir en cada proyecto.</p>
+        </div>
+      )}
 
-        {errorBanner}
+      {error && (
+        <div className={p.error} role="alert">
+          {error}
+          {requisitosFaltantes && (
+            <ul className={a.errorLista}>
+              {requisitosFaltantes.map((req) => (
+                <li key={req}>{req}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
-        <form className={styles.formStack} onSubmit={handleSubmit}>
-          <section className={styles.sectionCard}>
-            <div>
-              <h2 className={styles.sectionTitle}>Cuenta</h2>
-              <p className={styles.sectionHint}>{isEdit ? 'El correo no se puede cambiar.' : 'Datos con los que la persona inicia sesión.'}</p>
-            </div>
-            <div className={styles.row}>
-              <Field className={styles.fieldLg} label="Nombre" required error={fieldErrors.nombre?.[0]}>
-                {(fp) => <TextInput {...fp} value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} />}
+      <form className={a.formFicha} onSubmit={handleSubmit}>
+        <Tarjeta titulo="Cuenta" ayuda={isEdit ? 'El correo no se puede cambiar.' : 'Datos con los que la persona inicia sesión.'}>
+          <div className={gridCampos}>
+            <Field label="Nombre" required error={fieldErrors.nombre?.[0]}>
+              {(fp) => <TextInput {...fp} className={campoFicha} value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} />}
+            </Field>
+
+            {isEdit ? (
+              <Field label="Correo">
+                {(fp) => <TextInput {...fp} className={campoFicha} value={usuarioEditado?.email ?? ''} disabled />}
               </Field>
+            ) : (
+              <Field label="Correo" required error={fieldErrors.email?.[0]}>
+                {(fp) => (
+                  <TextInput
+                    {...fp}
+                    className={campoFicha}
+                    type="email"
+                    placeholder="nombre@aedconstructores.com.co"
+                    value={form.email}
+                    onChange={(e) => setField('email', e.target.value)}
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+        </Tarjeta>
 
-              {isEdit ? (
-                <Field className={styles.fieldLg} label="Correo">
-                  {(fp) => <TextInput {...fp} value={usuarioEditado?.email ?? ''} disabled />}
-                </Field>
-              ) : (
-                <Field className={styles.fieldLg} label="Correo" required error={fieldErrors.email?.[0]}>
-                  {(fp) => <TextInput {...fp} type="email" value={form.email} onChange={(e) => setField('email', e.target.value)} />}
-                </Field>
-              )}
-            </div>
-          </section>
+        <Tarjeta titulo="Roles y acceso" ayuda="Elige uno o varios roles. Lo que la cuenta puede abrir sale de la suma de sus roles.">
+          <ChipsSeleccion etiqueta="Roles" opciones={opcionesRoles} valor={form.roles} onChange={(roles) => setField('roles', roles)} vacio="No hay roles para asignar." />
+          {fieldErrors.roles?.[0] && (
+            <p className={p.error} role="alert">
+              {fieldErrors.roles[0]}
+            </p>
+          )}
 
-          <section className={styles.sectionCard}>
-            <div>
-              <h2 className={styles.sectionTitle}>Roles y acceso</h2>
-              <p className={styles.sectionHint}>Los roles definen a qué módulos entra esta cuenta.</p>
-            </div>
-            <CheckboxGroup label="Roles" options={opcionesRoles} value={form.roles} onChange={(roles) => setField('roles', roles)} />
-            {fieldErrors.roles?.[0] && <p className={styles.formError}>{fieldErrors.roles[0]}</p>}
+          <ResumenPorProyecto permisos={permisosEfectivos} esAdmin={esAdmin} />
 
-            <div>
-              <p className={styles.permisosTitulo}>Módulos que otorgan los roles elegidos</p>
-              {esAdmin ? (
-                <p className={styles.permisosVacio}>Acceso total al sistema (rol de administrador).</p>
-              ) : permisosEfectivos.length > 0 ? (
-                <div className={styles.permisosChips}>
-                  {permisosEfectivos.map((slug) => (
-                    <Badge key={slug} variant="info">
-                      {ETIQUETAS_MODULOS[slug] ?? slug}
-                    </Badge>
-                  ))}
-                </div>
-              ) : (
-                <p className={styles.permisosVacio}>Ningún módulo con los roles actuales.</p>
-              )}
-            </div>
-
-            {isEdit && (
+          {isEdit && (
+            <div className={s.casillaConAyuda}>
               <Checkbox
                 label="Cuenta activa"
                 checked={form.activo}
@@ -246,69 +311,60 @@ export function UsuarioFormPage({ mode }) {
                 title={esMismaCuenta && form.activo ? 'No puedes desactivarte a ti mismo' : undefined}
                 onChange={(e) => setField('activo', e.target.checked)}
               />
-            )}
-          </section>
-
-          <section className={styles.sectionCard}>
-            <div>
-              <h2 className={styles.sectionTitle}>Contraseña</h2>
-              <p className={styles.sectionHint}>
-                {isEdit
-                  ? usuarioEditado?.debe_cambiar_password
-                    ? 'Esta persona aún no ha cambiado su contraseña inicial.'
-                    : 'Deja el campo en blanco para conservar la contraseña actual.'
-                  : PASSWORD_HELP}
-              </p>
+              <p>Si la desmarcas, la cuenta deja de poder iniciar sesión y conserva su historial.</p>
             </div>
+          )}
+        </Tarjeta>
 
-            {passwordGenerada && (
-              <div className={styles.passwordBanner} role="status">
-                Contraseña temporal generada: <span className={styles.passwordValue}>{passwordGenerada}</span> — cópiala ahora, no se volverá a
-                mostrar. Se le pedirá cambiarla en el primer inicio de sesión.
+        <Tarjeta titulo="Contraseña" ayuda={ayudaContrasena}>
+          <div className={a.campoConBoton}>
+            <Field label={isEdit ? 'Nueva contraseña' : 'Contraseña'} required={!isEdit} error={fieldErrors.password?.[0]} helper={PASSWORD_HELP}>
+              {(fp) => <TextInput {...fp} className={campoFicha} type="password" value={form.password} onChange={(e) => setField('password', e.target.value)} />}
+            </Field>
+            {isEdit && (
+              <div className={s.botonConNota}>
+                <Button type="button" variant="secondary" className={a.botonCampo} onClick={handleGenerarPassword} disabled={generando}>
+                  <KeyRound size={16} aria-hidden="true" />
+                  {generando ? 'Generando...' : 'Generar contraseña aleatoria'}
+                </Button>
+                <span>Se guarda al momento y se muestra una sola vez.</span>
               </div>
             )}
-
-            <div className={styles.row}>
-              <Field
-                className={styles.fieldLg}
-                label={isEdit ? 'Nueva contraseña' : 'Contraseña'}
-                required={!isEdit}
-                error={fieldErrors.password?.[0]}
-                helper={isEdit ? PASSWORD_HELP : undefined}
-              >
-                {(fp) => <TextInput {...fp} type="password" value={form.password} onChange={(e) => setField('password', e.target.value)} />}
-              </Field>
-
-              {isEdit && (
-                <div className={styles.actionRow}>
-                  <span className={styles.actionRowSpacer} aria-hidden="true">
-                    &nbsp;
-                  </span>
-                  <Button type="button" variant="secondary" onClick={handleGenerarPassword} disabled={generando}>
-                    {generando ? 'Generando...' : 'Generar contraseña aleatoria'}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <div className={styles.actions}>
-            <Button type="button" variant="secondary" onClick={() => navigate('/accesos/usuarios')}>
-              Cancelar
-            </Button>
-            <div className={styles.actionsEnd}>
-              {isEdit && usuarioEditado?.activo === false && (
-                <Button type="button" variant="danger" disabled={eliminando} onClick={handleEliminarDefinitivo}>
-                  {eliminando ? 'Eliminando...' : 'Eliminar permanentemente'}
-                </Button>
-              )}
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Crear usuario'}
-              </Button>
-            </div>
           </div>
-        </form>
-      </AccesosLayout>
-    </div>
+
+          {passwordGenerada && (
+            <div className={a.avisoInfo} role="status">
+              <Info size={18} aria-hidden="true" />
+              <span>
+                Contraseña temporal generada: <code className={a.clave}>{passwordGenerada}</code> — cópiala ahora, no se volverá a mostrar. Se le pedirá
+                cambiarla en el primer inicio de sesión.
+              </span>
+            </div>
+          )}
+        </Tarjeta>
+
+        <BarraAcciones
+          izquierda={
+            puedeEliminar ? (
+              <button type="button" className={a.botonPeligro} onClick={handleEliminarDefinitivo} disabled={saving || eliminando}>
+                <Trash2 size={16} aria-hidden="true" />
+                {eliminando ? 'Eliminando...' : 'Eliminar permanentemente'}
+              </button>
+            ) : (
+              <span className={a.obligatorios}>
+                Los campos con <span className={a.asterisco}>*</span> son obligatorios
+              </span>
+            )
+          }
+        >
+          <Button type="button" variant="secondary" onClick={() => navigate('/configuracion/usuarios')}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Guardar'}
+          </Button>
+        </BarraAcciones>
+      </form>
+    </AccesosLayout>
   );
 }

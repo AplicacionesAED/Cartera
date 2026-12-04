@@ -1,22 +1,75 @@
+/* Rediseño 2026-12-03 (mockups "Crear rol" y "Detalle de rol"): una caja con borde por proyecto, cabecera gris con el proyecto
+   y "N de M", y los modulos en tres columnas sangrados bajo la casilla del proyecto. */
 .tree {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: 12px;
 }
 
 .group {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cabeza {
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface);
+}
+
+.padre :global(span:last-child) {
+  font-weight: 600;
+}
+
+/* Proyecto con algunos modulos marcados: caja azul con un guion (se oculta la palomita). */
+.parcial > span[aria-hidden='true'] {
+  position: relative;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.parcial > span[aria-hidden='true'] svg {
+  display: none;
+}
+
+.parcial > span[aria-hidden='true']::after {
+  content: '';
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: #fff;
+}
+
+.conteo {
+  font-size: var(--text-data-size);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
 }
 
 .children {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: 6px 0 0 28px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 16px;
+  padding: 10px 16px 10px 44px;
 }
 
 .child {
-  font-size: var(--text-data-size);
+  padding: 6px 0;
+}
+
+@media (max-width: 700px) {
+  .children {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-left: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .children {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

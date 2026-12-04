@@ -15,9 +15,18 @@ async function _contarUsuarios(nombre) {
   return Usuario.count({ where: { roles: { [Op.contains]: [nombre] } } });
 }
 
+// total_activos (rediseño 2026-12-03): cuantas de esas cuentas estan activas, para la franja de cifras del detalle del rol.
 async function list() {
   const roles = await Rol.findAll({ order: [['nombre', 'ASC']] });
-  return Promise.all(roles.map(async (rol) => _enrich(rol, await _contarUsuarios(rol.nombre))));
+  return Promise.all(
+    roles.map(async (rol) => {
+      const [total, activos] = await Promise.all([
+        _contarUsuarios(rol.nombre),
+        Usuario.count({ where: { roles: { [Op.contains]: [rol.nombre] }, activo: true } }),
+      ]);
+      return { ..._enrich(rol, total), total_activos: activos };
+    })
+  );
 }
 
 async function funcionalidadesDisponibles() {

@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/ui/Button.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { SortHeader } from '../../components/ui/SortHeader.jsx';
+import { Pagination } from '../../components/ui/Pagination.jsx';
 import { useSortableTable, ariaSort } from '../../hooks/useSortableTable.js';
 import { listRoles } from '../../api/roles.js';
 import { MODULOS_POR_PROYECTO } from '../../config/modulosPorProyecto.js';
 import { AccesosLayout } from '../../components/layout/AccesosLayout.jsx';
-import styles from './Roles.module.css';
+import { ErrorCarga, FilaEstado, VacioSinDatos } from '../../components/estados/index.js';
+import { FilasEsqueleto } from './FilasEsqueleto.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import a from '../../components/layout/AccesosLayout.module.css';
 
 const SORT_GETTERS = {
   nombre: (rol) => rol.nombre,
@@ -26,6 +30,8 @@ const ETIQUETAS_MODULO = Object.fromEntries(
 // Mismo diseño que la lista de roles del HRMS (migración de diseño
 // 2026-10-05): una fila por rol con su tipo (sistema / personalizado), a qué
 // módulos da acceso y cuántas cuentas lo tienen (enlaza a esas cuentas).
+// Rediseño 2026-12-03 (mockup "Roles"): la tabla va en una tarjeta de lista con título, ayuda y "Crear rol", las cuentas a la
+// derecha y el pie "Mostrando N de M roles".
 export function RolesPage() {
   const navigate = useNavigate();
   const [roles, setRoles] = useState([]);
@@ -33,84 +39,79 @@ export function RolesPage() {
   const [error, setError] = useState(null);
   const { sortedRows: sortedRoles, sort, toggleSort } = useSortableTable(roles, SORT_GETTERS);
 
-  useEffect(() => {
+  const cargar = useCallback(() => {
+    setLoading(true);
+    setError(null);
     listRoles()
       .then((res) => setRoles(res.data))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
   return (
-    <div className={styles.page}>
-      <AccesosLayout className={styles.rolesLayout}>
-        <div className={styles.header}>
-          <div className={styles.headerRow}>
-            <div>
-              <h1 className={styles.title}>Roles y permisos</h1>
-              <p className={styles.subtitle}>Un rol define a qué módulos entra una cuenta. El rol de administrador es del sistema.</p>
-            </div>
-            <div className={styles.headerActions}>
-              <Button variant="primary" onClick={() => navigate('/accesos/roles/nuevo')}>
-                Crear rol
-              </Button>
-            </div>
+    <AccesosLayout>
+      <section className={p.lista} aria-label="Roles y permisos">
+        <div className={p.listaCabeza}>
+          <div className={a.cabeceraTexto}>
+            <h2 className={a.seccionTitulo}>Roles y permisos</h2>
+            <p className={a.seccionAyuda}>Un rol define qué módulos de cada proyecto puede abrir una cuenta. El rol de administrador es del sistema y lo abre todo.</p>
           </div>
+          <Button variant="primary" onClick={() => navigate('/configuracion/roles/nuevo')}>
+            <Plus size={16} aria-hidden="true" />
+            Crear rol
+          </Button>
         </div>
 
-        {error && (
-          <div className={styles.errorBanner} role="alert">
-            No se pudo completar la operación: {error}
-          </div>
-        )}
-
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
+        <div className={p.tableWrap} aria-busy={loading}>
+          <table className={p.table}>
             <thead>
               <tr>
                 <th aria-sort={ariaSort(sort, 'nombre')}>
                   <SortHeader label="Rol" sortKey="nombre" sort={sort} onSort={toggleSort} />
                 </th>
                 <th>Acceso</th>
-                <th aria-sort={ariaSort(sort, 'usuarios')}>
+                <th aria-sort={ariaSort(sort, 'usuarios')} className={p.num}>
                   <SortHeader label="Cuentas" sortKey="usuarios" sort={sort} onSort={toggleSort} />
                 </th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={3} className={styles.emptyState}>
-                    Cargando...
-                  </td>
-                </tr>
+                <FilasEsqueleto columnas={3} filas={4} />
+              ) : error ? (
+                <FilaEstado columnas={3}>
+                  <ErrorCarga titulo="No se pudo cargar la lista de roles." mensaje={error} onReintentar={cargar} />
+                </FilaEstado>
               ) : roles.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className={styles.emptyState}>
-                    Todavía no hay roles creados.
-                  </td>
-                </tr>
+                <FilaEstado columnas={3}>
+                  <VacioSinDatos titulo="Todavía no hay roles" texto="Cuando crees uno, aparecerá aquí." accion={{ texto: 'Crear rol', to: '/configuracion/roles/nuevo' }} />
+                </FilaEstado>
               ) : (
                 sortedRoles.map((rol) => {
                   const visibles = rol.permisos.slice(0, MAX_MODULOS_VISIBLES);
                   return (
-                    <tr key={rol.id} className={styles.clickableRow} onClick={() => navigate(`/accesos/roles/${rol.id}/editar`)}>
+                    <tr key={rol.id} className={p.rowLink} onClick={() => navigate(`/configuracion/roles/${rol.id}/editar`)}>
                       <td>
-                        <div className={styles.rolCell}>
-                          <span className={styles.rolIcon}>
+                        <div className={p.celda}>
+                          <span className={a.cuadro}>
                             <ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" />
                           </span>
-                          <span className={styles.rolTexto}>
-                            <span className={styles.nameText}>{rol.nombre}</span>
-                            <span className={styles.rolTipo}>{rol.es_admin ? 'Rol del sistema' : 'Personalizado'}</span>
+                          <span className={p.dosLineas}>
+                            <span className={a.rolNombre}>{rol.nombre}</span>
+                            <span>{rol.es_admin ? 'Rol del sistema' : 'Personalizado'}</span>
                           </span>
                         </div>
                       </td>
                       <td>
-                        <div className={styles.permisosCell}>
+                        <div className={a.insignias}>
                           {rol.es_admin ? (
                             <Badge variant="info">Acceso total</Badge>
                           ) : rol.permisos.length === 0 ? (
-                            <span className={styles.muted}>Sin módulos</span>
+                            <span className={p.muted}>Sin módulos</span>
                           ) : (
                             <>
                               {visibles.map((clave) => (
@@ -123,13 +124,13 @@ export function RolesPage() {
                           )}
                         </div>
                       </td>
-                      <td onClick={(event) => event.stopPropagation()}>
+                      <td className={p.num} onClick={(event) => event.stopPropagation()}>
                         {rol.total_usuarios > 0 ? (
-                          <Link to={`/accesos/usuarios?rol=${encodeURIComponent(rol.nombre)}`} className={styles.cuentasLink}>
+                          <Link to={`/configuracion/usuarios?rol=${encodeURIComponent(rol.nombre)}`} className={a.enlace}>
                             {rol.total_usuarios}
                           </Link>
                         ) : (
-                          <span className={styles.muted}>0</span>
+                          <span className={p.muted}>0</span>
                         )}
                       </td>
                     </tr>
@@ -139,7 +140,9 @@ export function RolesPage() {
             </tbody>
           </table>
         </div>
-      </AccesosLayout>
-    </div>
+
+        {!loading && !error && <Pagination page={1} pageSize={Math.max(1, roles.length)} total={roles.length} onPageChange={() => {}} sustantivo="roles" singular="rol" />}
+      </section>
+    </AccesosLayout>
   );
 }
