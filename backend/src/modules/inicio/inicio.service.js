@@ -50,31 +50,69 @@ function alertaDeSync(sync, etiquetaCrm, esAdmin) {
   return null;
 }
 
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+// 'YYYY-MM-DD' -> { dia, mes } para armar textos ("entre el 4 y el 10 de dic").
+function partesDia(diaKey) {
+  const [y, m, d] = diaKey.split('-').map(Number);
+  return { dia: d, mes: m - 1, semana: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+}
+
 // KPIs + alertas de cartera comunes a los dos proyectos. `dash` y `mora*` son
-// opcionales (null si el usuario no tiene el módulo).
+// opcionales (null si el usuario no tiene el módulo). Las 4 cifras de la franja de
+// Inicio (rediseño 2026-12-03): recaudo del mes, cartera vencida de la cuota inicial,
+// negocios en mora y lo que vence en los próximos días. `tono`: 'danger' | 'warning'.
 function armarCartera({ dash, moraInicial, moraContraentrega, rutas, mes, dias }) {
   const kpis = [];
   const alertas = [];
+  const desde = partesDia(dias[0]);
+  const hasta = partesDia(dias[dias.length - 1]);
 
   if (dash) {
-    kpis.push({ key: 'porRecaudar', label: 'Por recaudar', tipo: 'moneda', valor: dash.totalesColumnasFijas?.pendienteRecaudar ?? 0, to: rutas.dashboard });
-    kpis.push({ key: 'recaudadoMes', label: 'Recaudado del mes', tipo: 'moneda', valor: dash.totales?.[mes]?.recaudado ?? 0, to: rutas.dashboard });
-    const proximos = dias.reduce((acc, d) => acc + (dash.totalesDia?.[d]?.porRecaudar ?? 0), 0);
-    if (proximos > 0) {
-      alertas.push({ id: 'proximos', tipo: 'info', titulo: `Cuotas que vencen en los próximos ${DIAS_PROXIMOS} días`, detalle: 'Monto esperado por recaudar entre mañana y la próxima semana.', monto: proximos, to: rutas.dashboard });
-    }
+    const delMes = dash.totales?.[mes] ?? {};
+    const recaudado = delMes.recaudado ?? 0;
+    const esperado = delMes.esperado ?? 0;
+    const nombreMes = MESES_LARGOS[Number(mes.slice(5, 7)) - 1];
+    kpis.push({
+      key: 'recaudadoMes', label: 'Recaudo del mes', tipo: 'moneda', valor: recaudado, to: rutas.dashboard,
+      sub: esperado > 0 ? `Va el ${Math.round((recaudado / esperado) * 100)}% de lo esperado en ${nombreMes}` : `Sin cuotas esperadas en ${nombreMes}`,
+    });
   }
 
   if (moraInicial) {
-    kpis.push({ key: 'montoMora', label: 'Monto en mora', tipo: 'moneda', valor: moraInicial.resumen.totalMontoEnMora, sub: `${moraInicial.resumen.negociosEnMora} negocios`, advertencia: moraInicial.resumen.totalMontoEnMora > 0, to: rutas.cartera });
-    kpis.push({ key: 'cuotasMora', label: 'Cuotas en mora', tipo: 'numero', valor: moraInicial.resumen.totalCuotasEnMora, to: rutas.cartera });
+    const { resumen } = moraInicial;
     const critica = moraInicial.porRangoMora.find((r) => r.rango === '90+');
+    kpis.push({
+      key: 'montoMora', label: 'Cartera vencida', tipo: 'moneda', valor: resumen.totalMontoEnMora, to: rutas.cartera,
+      sub: `${resumen.totalCuotasEnMora} ${resumen.totalCuotasEnMora === 1 ? 'cuota' : 'cuotas'} de la cuota inicial sin pagar`,
+      tono: resumen.totalMontoEnMora > 0 ? 'danger' : null,
+    });
+    kpis.push({
+      key: 'negociosMora', label: 'Negocios en mora', tipo: 'numero', valor: resumen.negociosEnMora, to: rutas.cartera,
+      sub: `${critica?.count ?? 0} con más de 90 días de atraso`,
+      tono: (critica?.count ?? 0) > 0 ? 'warning' : null,
+    });
     if (critica?.count > 0) {
-      alertas.push({ id: 'mora90', tipo: 'danger', titulo: 'Negocios con más de 90 días de mora', detalle: 'Mora crítica de la Cuota Inicial.', cuenta: critica.count, monto: critica.monto, to: `${rutas.cartera}?rango=90%2B` });
+      alertas.push({ id: 'mora90', tipo: 'danger', titulo: 'Negocios con más de 90 días de mora', detalle: 'Mora crítica de la cuota inicial. Conviene llamar esta semana.', cuenta: critica.count, monto: critica.monto, to: `${rutas.cartera}?rango=90%2B` });
     }
   }
+
+  if (dash) {
+    const proximos = dias.reduce((acc, d) => acc + (dash.totalesDia?.[d]?.porRecaudar ?? 0), 0);
+    const mismoMes = desde.mes === hasta.mes;
+    kpis.push({
+      key: 'proximos', label: 'Próximos vencimientos', tipo: 'moneda', valor: proximos, to: rutas.dashboard,
+      sub: `Entre el ${desde.dia}${mismoMes ? '' : ` de ${MESES_CORTOS[desde.mes]}`} y el ${hasta.dia} de ${MESES_CORTOS[hasta.mes]}`,
+    });
+    if (proximos > 0) {
+      alertas.push({ id: 'proximos', tipo: 'info', titulo: `Cuotas que vencen en los próximos ${DIAS_PROXIMOS} días`, detalle: `Monto esperado entre mañana y el ${DIAS_SEMANA[hasta.semana]} ${hasta.dia} de ${MESES_LARGOS[hasta.mes]}.`, monto: proximos, to: rutas.dashboard });
+    }
+  }
+
   if (moraContraentrega && moraContraentrega.resumen.negociosEnMora > 0) {
-    alertas.push({ id: 'contraentrega', tipo: 'warning', titulo: 'Saldo Contraentrega vencido', detalle: 'Inmuebles cuyo saldo final ya venció (puede ser que aún no se haya escriturado).', cuenta: moraContraentrega.resumen.negociosEnMora, monto: moraContraentrega.resumen.totalMontoEnMora, to: `${rutas.cartera}?vista=contraentrega` });
+    alertas.push({ id: 'contraentrega', tipo: 'warning', titulo: 'Saldo contraentrega vencido', detalle: 'El saldo final ya venció; puede que aún no se haya escriturado. Actualiza el plan en el CRM.', cuenta: moraContraentrega.resumen.negociosEnMora, monto: moraContraentrega.resumen.totalMontoEnMora, to: `${rutas.cartera}?vista=contraentrega` });
   }
   return { kpis, alertas };
 }
@@ -102,14 +140,14 @@ async function inicioBaiaKristal(puede, esAdmin) {
   const { kpis, alertas } = armarCartera({ dash, moraInicial, moraContraentrega, rutas: { dashboard: '/dashboard', cartera: '/cartera-mora' }, mes, dias });
 
   if (sinVerificar > 0) {
-    alertas.push({ id: 'otrosies', tipo: 'warning', titulo: 'Otrosíes sin verificar contra el CRM', detalle: 'Tienen el documento pero nadie ha comparado el plan de pagos de Zoho.', cuenta: sinVerificar, to: '/otrosies?verificado=no' });
+    alertas.push({ id: 'otrosies', tipo: 'warning', titulo: 'Otrosíes sin verificar contra el CRM', detalle: 'Tienen el documento firmado, pero nadie ha comparado el plan de pagos de Zoho.', cuenta: sinVerificar, to: '/otrosies?verificado=no' });
   }
   if (filasFechas) {
     const porFrente = new Map();
     for (const f of filasFechas) porFrente.set(f.frente, (porFrente.get(f.frente) ?? false) || Boolean(f.fechaEntrega));
     const sinFecha = [...porFrente.values()].filter((tiene) => !tiene).length;
     if (sinFecha > 0) {
-      alertas.push({ id: 'fechas', tipo: 'info', titulo: 'Frentes sin fecha de entrega configurada', detalle: 'La conciliación usa la fecha estimada del plan en vez de la real.', cuenta: sinFecha, to: '/accesos/frentes' });
+      alertas.push({ id: 'fechas', tipo: 'info', titulo: 'Frentes sin fecha de entrega configurada', detalle: 'La conciliación usa la fecha estimada del plan en vez de la real.', cuenta: sinFecha, to: '/configuracion/frentes' });
     }
   }
 

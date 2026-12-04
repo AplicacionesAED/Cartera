@@ -18,8 +18,7 @@
 // fiducia/EncargosListPage.module.css).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ExcelJS from 'exceljs';
-import { Maximize2, Minimize2, MapPin, Building2, X, Download } from 'lucide-react';
-import { Field } from '../../components/ui/Field.jsx';
+import { Maximize2, Minimize2, Download } from 'lucide-react';
 import { CampoMes } from '../../components/ui/CampoMes.jsx';
 import { etiquetaMesLarga } from '../../components/ui/SelectorMes.jsx';
 import { SelectorAnio } from '../../components/ui/SelectorAnio.jsx';
@@ -36,7 +35,9 @@ import {
 } from '../../api/olivResumen.js';
 import { EsperadoRecaudadoChart, fmtDia, fmtMes } from '../dashboard/charts/EsperadoRecaudadoChart.jsx';
 import { KpiMatriz } from '../resumen/KpiMatriz.jsx';
-import { FiltrosActivos } from '../resumen/FiltrosActivos.jsx';
+import { FiltroCompacto } from '../dashboard/Tablero.jsx';
+import t from '../dashboard/Tablero.module.css';
+import r from '../../components/ui/Registro.module.css';
 import { SeccionCarteraOliv } from './SeccionCarteraOliv.jsx';
 import { Tabs } from '../../components/ui/Tabs.jsx';
 import { exportarConsolidadoPdf } from '../resumen/consolidadoPdf.js';
@@ -519,68 +520,53 @@ export function OlivResumenPage() {
     <div className={dashStyles.page}>
       <div className={dashStyles.header}>
         <div className={dashStyles.headerText}>
-          <h1 className={dashStyles.title}>Resumen Gerencial</h1>
-          <p className={dashStyles.subtitle}>Oliv · Cartera de cobranza.</p>
+          <h1 className={dashStyles.title}>Resumen gerencial</h1>
+          <p className={dashStyles.subtitle}>Cuánto se ha vendido, cuánto se ha recaudado y cuánto falta en Oliv, con el consolidado mensual por torre, el informe de ventas y la tendencia del recaudo.</p>
         </div>
       </div>
 
       {error && <div className={dashStyles.formError}>{error}</div>}
 
-      {/* Filtros globales de ubicación -- afectan KPIs y tendencia. Sin
-          cascada (Torre y Estado del inmueble son independientes, Oliv no
+      {/* Filtros globales de ubicación y periodo. Sin cascada (Torre y Estado del inmueble son independientes, Oliv no
           tiene jerarquía Etapa->Frente->Torre). */}
-      <div className={`${styles.toolbarCard} ${vistaInferior === 'informe' ? styles.toolbarCardSuelta : ''}`}>
-      <div className={styles.toolbarFila}>
-        {torresDisponibles.length > 0 && (
-          <Field className={dashStyles.fieldSm} label={<span className={styles.labelConIcono}><Building2 size={13} />Torre</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={torresDisponibles} value={torreFilter} onChange={setTorreFilter} placeholder="Todas las torres" />
-            )}
-          </Field>
-        )}
-        {estadosInmuebleDisponibles.length > 0 && (
-          <Field className={dashStyles.fieldSm} label={<span className={styles.labelConIcono}><MapPin size={13} />Estado del inmueble</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={estadosInmuebleDisponibles} value={estadoInmuebleFilter} onChange={setEstadoInmuebleFilter} placeholder="Todos los estados" />
-            )}
-          </Field>
-        )}
-        {hayFiltrosUbicacion && (
-          <button type="button" className={styles.limpiar} onClick={limpiarFiltrosUbicacion}><X size={12} /> Limpiar</button>
-        )}
-      </div>
-
-      {/* Filtro de periodo -- afecta KPIs y tendencia */}
-      <div className={`${styles.toolbarFila} ${styles.toolbarPeriodo}`}>
-        <span className={styles.filtroLabel}>Periodo</span>
-        <div className={dashStyles.toggleGroup}>
-          {RANGOS_TENDENCIA.map((r) => (
-            <button key={r.key} type="button" className={`${dashStyles.toggleButton} ${rangoTendencia === r.key ? dashStyles.toggleButtonActive : ''}`} onClick={() => setRangoTendencia(r.key)}>
-              {r.label}
-            </button>
-          ))}
+      <section className={`${t.filtros} ${vistaInferior === 'informe' ? '' : styles.filtrosFijos}`} aria-label="Filtros">
+        <div className={t.filtrosFila}>
+          {torresDisponibles.length > 0 && (
+            <FiltroCompacto etiqueta="Torre" activo={torreFilter.length > 0}>
+              <MultiSelect options={torresDisponibles} value={torreFilter} onChange={setTorreFilter} placeholder="Todas" />
+            </FiltroCompacto>
+          )}
+          {estadosInmuebleDisponibles.length > 0 && (
+            <FiltroCompacto etiqueta="Estado del inmueble" activo={estadoInmuebleFilter.length > 0}>
+              <MultiSelect options={estadosInmuebleDisponibles} value={estadoInmuebleFilter} onChange={setEstadoInmuebleFilter} placeholder="Todos" />
+            </FiltroCompacto>
+          )}
+          {hayFiltrosUbicacion && <button type="button" className={r.limpiar} onClick={limpiarFiltrosUbicacion}>Limpiar filtros</button>}
+          <span className={t.filtrosNota}>Torre y estado filtran los KPIs, el informe de ventas y la gráfica; el periodo, los KPIs y la gráfica. El consolidado usa su propio mes.</span>
         </div>
-        {aniosDisponibles.length > 0 && (
-          <SelectorAnio
-            anios={aniosDisponibles}
-            value={anioSeleccionado}
-            activo={rangoTendencia === 'anio'}
-            onSeleccionar={(a) => { setAnioSeleccionado(a); setRangoTendencia('anio'); }}
-          />
-        )}
-      </div>
-      <FiltrosActivos
-        alcance="Torre y Estado del inmueble filtran los KPIs, el Informe de ventas y las gráficas; el Periodo, los KPIs y las gráficas. El Consolidado usa su propio mes."
-        chips={[
-          ...torreFilter.map((v) => ({ clave: `torre-${v}`, texto: v, onQuitar: () => setTorreFilter(torreFilter.filter((x) => x !== v)) })),
-          ...estadoInmuebleFilter.map((v) => ({ clave: `estado-${v}`, texto: v, onQuitar: () => setEstadoInmuebleFilter(estadoInmuebleFilter.filter((x) => x !== v)) })),
-        ]}
-      />
-      </div>
+        <div className={t.filtrosFila}>
+          <span className={styles.filtroLabel}>Periodo</span>
+          <div className={dashStyles.toggleGroup}>
+            {RANGOS_TENDENCIA.map((x) => (
+              <button key={x.key} type="button" className={`${dashStyles.toggleButton} ${rangoTendencia === x.key ? dashStyles.toggleButtonActive : ''}`} onClick={() => setRangoTendencia(x.key)}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+          {aniosDisponibles.length > 0 && (
+            <SelectorAnio
+              anios={aniosDisponibles}
+              value={anioSeleccionado}
+              activo={rangoTendencia === 'anio'}
+              onSeleccionar={(a) => { setAnioSeleccionado(a); setRangoTendencia('anio'); }}
+            />
+          )}
+        </div>
+      </section>
 
       {/* KPIs gerenciales */}
       <KpiMatriz
-        titulo={`KPIs — ${labelVentana}`}
+        titulo={`KPIs · ${labelVentana}`}
         alcance="Filtrados por Torre, Estado del inmueble y periodo. Las cuotas vencidas y el inventario son a la fecha."
         filas={[
         {
@@ -611,7 +597,7 @@ export function OlivResumenPage() {
           vencidas: null,
         },
         ]}
-        inventarioTitulo="Inventario y ventas (actual)"
+        inventarioTitulo="Inventario y ventas hoy"
         inventario={[
           { label: 'Disponibles', valor: kpisActuales ? fmtMoney(kpisActuales.valorDisponible) : '—', sub: kpisActuales ? `${kpisActuales.cantidadDisponible} unidades` : undefined, descripcion: "Valor y cantidad de los inmuebles sin negocio vinculado, a hoy." },
           { label: 'Vendidos', valor: kpisActuales ? fmtMoney(kpisActuales.valorVendidos) : '—', sub: kpisActuales ? `${kpisActuales.cantidadVendidos} unidades` : undefined, descripcion: "Valor y cantidad de los inmuebles con Estado = Vendido, a hoy." },
@@ -620,10 +606,14 @@ export function OlivResumenPage() {
 
       {/* Consolidado de Cartera por Torre */}
       <div className={styles.consolidadoCard}>
-        <h2 className={styles.consolidadoTitulo}>
-          Consolidado de Cartera por Torre
-          <InfoTooltip text="Equivalente Oliv del Excel 'CONSOLIDADO DE CARTERA' de Baía Kristal, agrupado por Torre en vez de por Etapa constructiva." />
-        </h2>
+        <div className={styles.consolidadoCabecera}>
+        <div>
+          <h2 className={styles.consolidadoTitulo}>
+            Consolidado de cartera por torre
+            <InfoTooltip text="Equivalente Oliv del Excel 'CONSOLIDADO DE CARTERA' de Baía Kristal, agrupado por Torre en vez de por Etapa constructiva." />
+          </h2>
+          <p className={styles.consolidadoSubtitulo}>Cifras por torre del mes elegido. No cambia con los filtros de arriba.</p>
+        </div>
         <div className={styles.consolidadoControles}>
           <div className={styles.selectorMes}>
             <label className={styles.selectorMesEtiqueta} htmlFor="consolidado-mes">Mes</label>
@@ -646,8 +636,9 @@ export function OlivResumenPage() {
             ariaLabelFlecha="Elegir formato de exportación"
           />
         </div>
+        </div>
         <ConsolidadoCarteraTorre data={datos} />
-        {meses.length <= 1 && <p className={styles.avisoMeses}>Todavía no hay meses cerrados para navegar -- se va a ir guardando una foto automáticamente al cierre de cada mes.</p>}
+        {meses.length <= 1 && <p className={styles.avisoMeses}>Todavía no hay meses cerrados para navegar: se guarda una foto automáticamente al cierre de cada mes.</p>}
       </div>
 
       {/* Informe de ventas (tabla) o gráficas: se elige cuál ver, por defecto la tabla */}
@@ -667,7 +658,7 @@ export function OlivResumenPage() {
           <div className={styles.tendenciaHeader}>
             <div className={styles.tendenciaHeaderTop}>
               <h2 className={styles.tendenciaTitulo}>
-                Plan de pagos vs. Recaudo — tendencia
+                Plan de pagos vs. recaudo: tendencia
                 <InfoTooltip text="Compara, para todo el portafolio de Oliv, cuánto se esperaba recaudar según el plan de pagos contra lo efectivamente recaudado. Incluye periodos futuros del plan." />
               </h2>
               <div className={styles.tendenciaHeaderAcciones}>

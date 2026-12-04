@@ -1,76 +1,22 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
+/* Otrosíes (rediseño 2026-12-03, mockup Otrosies). La cabecera y la lista en tarjeta vienen de Dashboard.module.css y
+   components/ui/Pagina.module.css; las celdas de negocio e inmueble, de cartera-mora/CarteraCeldas.jsx. */
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-md);
-}
-
-.headerText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.title {
-  font-family: var(--font-display);
-  font-size: var(--text-headline-size);
-  font-weight: var(--text-headline-weight);
-  color: var(--color-ink);
-  margin: 0;
-}
-
-.subtitle {
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
-}
-
-/* ── Barra de sincronización (mismo look que OportunidadesListPage) ───── */
-
+/* Línea de sincronización bajo el subtítulo: estado y botón "Sincronizar ahora". */
 .syncBar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 10px 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .syncEstado {
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
+  color: var(--color-ink-secondary);
+  font-size: 0.8125rem;
 }
 
-.syncCorriendo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-primary);
-}
-
-.syncDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-.syncOk {
-  color: var(--color-success-ink);
+.syncEstado strong {
+  color: var(--color-ink);
 }
 
 .syncError {
@@ -80,151 +26,58 @@
 .botonSync {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  border: none;
-  background: var(--color-primary);
-  color: var(--color-primary-ink-on);
-  font-size: var(--text-data-size);
-  font-weight: 600;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-.botonSync:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.botonSync:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.labelConIcono {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  /* Defensa contra un label+ícono+tooltip que no entre en el ancho del
-     campo -- nunca se corta,
-     en el peor caso baja a una segunda línea. */
-  flex-wrap: wrap;
-}
-
-.toolbarCard {
-  composes: tarjeta from '../../components/ui/Filtros.module.css';
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.filtrosGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: var(--space-md);
-  align-items: end;
-}
-
-.campoBusqueda {
-  grid-column: span 2;
-  min-width: 0;
-}
-
-.campoFiltro {
-  min-width: 0;
-}
-
-.campoFiltro select {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-
-
-.card {
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
   background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.tableScroll {
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.table th,
-.table td {
-  padding: var(--space-sm) var(--space-md);
-  text-align: left;
-  font-size: var(--text-data-size);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.table th {
-  background: var(--color-surface);
-  color: var(--color-ink-muted);
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
-}
-
-.table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.cargando {
-  color: var(--color-ink-muted);
-  font-size: var(--text-data-size);
-}
-
-.sinResultados {
-  text-align: center;
-  padding: var(--space-lg);
-  color: var(--color-ink-muted);
-}
-
-.nombreNegocio {
-  font-weight: 500;
+  font: inherit;
+  font-weight: 600;
   color: var(--color-ink);
+  cursor: pointer;
+}
+
+.botonSync:hover {
+  background: var(--color-surface);
+}
+
+.ayuda {
+  margin: 2px 0 0;
+  max-width: 700px;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.table td {
+  height: 56px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.refBadge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .muted {
   color: var(--color-ink-muted);
-  font-size: var(--text-label-size);
-}
-
-.refBadge {
-  /* Mismo chip azul que la referencia en Oportunidades */
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-size: var(--text-label-size);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .linkPdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
   color: var(--color-primary);
   text-decoration: none;
-  font-weight: 500;
+  white-space: nowrap;
 }
 
 .linkPdf:hover {
@@ -235,94 +88,63 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-sunken);
-  color: var(--color-ink-muted);
-  font-size: var(--text-label-size);
-  font-weight: 500;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-full);
+  background: #fff;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
 }
 
 .botonVerificado:hover:not(:disabled) {
-  border-color: var(--color-border-strong);
+  background: var(--color-surface);
 }
 
 .botonVerificado:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
+  cursor: wait;
 }
 
 .botonVerificadoActivo {
+  border-color: color-mix(in srgb, var(--color-success-ink) 30%, white);
   background: var(--color-success-surface);
-  border-color: color-mix(in srgb, var(--color-success-ink) 25%, transparent);
   color: var(--color-success-ink);
 }
-/* Columnas de acción: nunca parten su texto en dos líneas */
-.botonVerificado,
-.linkPdf {
+
+.botonVerificadoActivo:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-success-ink) 12%, white);
+}
+
+.quien {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
-.table td {
-  vertical-align: middle;
+.recargando {
+  opacity: 0.55;
+  transition: opacity var(--duration-standard) var(--ease-standard);
 }
 
-.linkPdf {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: var(--radius-full);
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-size: var(--text-label-size);
-  font-weight: 600;
+@media (max-width: 720px) {
+  .table {
+    min-width: 820px;
+  }
 }
 
-.linkPdf:hover {
-  text-decoration: none;
-  background: var(--color-surface-sunken);
+/* Las etapas de Zoho son largas ("12BC VINCULACION A FIDUCIA EXITOSA"): se parten en dos líneas. */
+.etapaCrm {
+  max-width: 220px;
 }
 
-.botonVerificado {
-  border-radius: var(--radius-full);
-  padding: 5px 12px;
-}
-
-/* Que las 6 columnas quepan sin scroll horizontal */
-.table th,
-.table td {
-  padding-left: 10px;
-  padding-right: 10px;
-}
-
-.table tbody tr:hover {
-  background: var(--color-surface-sunken);
-}
-
-.limpiarFiltros {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-ink-secondary);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.limpiarFiltros:hover {
-  background: var(--color-surface-sunken);
-  color: var(--color-ink);
-  text-decoration: none;
+.etapaCrm > span {
+  white-space: normal !important;
+  line-height: 1.3;
 }

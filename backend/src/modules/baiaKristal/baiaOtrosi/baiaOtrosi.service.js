@@ -125,6 +125,13 @@ async function listOtrosi({ search, requerido, stage, sortBy, sortDir, etapa, fr
     ? [ordenLiteralInmueble('Otrosi', sortDir), ['id', 'ASC']]
     : ordenSequelize({ sortBy, sortDir, campos: CAMPOS_ORDEN, porDefecto: [['deal_name', 'ASC'], ['id', 'ASC']] });
 
+  // Contadores de los segmentos Todos / Verificados / Sin verificar: los mismos filtros, sin el de verificación. Solo lectura.
+  const { verificado: _sinVerificado, ...whereConteo } = where;
+  const [conteoTodos, conteoVerificados] = await Promise.all([
+    Otrosi.count({ where: whereConteo }),
+    Otrosi.count({ where: { ...whereConteo, verificado: true } }),
+  ]);
+
   const { rows, count } = await Otrosi.findAndCountAll({
     where,
     include: [{ model: Usuario, as: 'verificadoPor', attributes: ['id', 'nombre'] }],
@@ -166,6 +173,7 @@ async function listOtrosi({ search, requerido, stage, sortBy, sortDir, etapa, fr
       verificadoEn: row.verificado_en,
     })),
     pagination: { total: count, page: pageNum, limit: limitNum, totalPages: Math.ceil(count / limitNum) },
+    conteos: { todos: conteoTodos, verificados: conteoVerificados, sinVerificar: conteoTodos - conteoVerificados },
     // Cascada de filtros del inmueble (mismo shape que el de Negocios), para
     // que el frontend no los escriba a mano.
     etapasDisponibles: [...valores.porEtapa.keys(), SIN_PROYECTO].sort(compararEtapas),

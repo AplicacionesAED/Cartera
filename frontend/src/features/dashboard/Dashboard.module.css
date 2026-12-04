@@ -5,39 +5,49 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xl);
+  gap: 20px;
   width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
 }
 
+/* Cabecera de página de la familia (rediseño 2026-12-03): h1 26 px y subtítulo que explica la pantalla. */
 .header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-md);
 }
 
 .headerText {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: 4px;
+  min-width: 0;
+  max-width: 760px;
 }
 
 .title {
-  font-family: var(--font-display);
-  font-size: var(--text-headline-size);
-  font-weight: var(--text-headline-weight);
   margin: 0;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
 }
 
 .subtitle {
-  color: var(--color-ink-muted);
-  font-size: var(--text-data-size);
+  margin: 0;
+  color: var(--color-ink-secondary);
+  font-size: 0.875rem;
 }
 
 .headerActions {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 
 .sectionTitle {
@@ -267,35 +277,39 @@
   flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
 
 .toggleButton {
+  height: 30px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   background: transparent;
   color: var(--color-ink-secondary);
+  font: inherit;
   font-size: var(--text-data-size);
-  font-weight: 600;
-  padding: 8px 16px;
+  font-weight: 500;
+  padding: 0 12px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
 .toggleButton:hover {
-  background: var(--color-surface-hover);
   color: var(--color-ink);
 }
 
-/* Azul Profundo, no el vibrante -- un toggle "activo" es un estado de
-   seleccion persistente, mismo criterio que el nav activo de AppShell
-   (ver Rationed Brand Rule en DESIGN.md: el vibrante se reserva para
-   momentos puntuales/CTAs, no para "donde estoy parado"). */
+/* Activo en blanco sobre el gris del grupo, como los segmentados de los mockups (2026-12-03). */
 .toggleButtonActive {
-  background: var(--color-brand-deep);
-  color: var(--color-primary-ink-on);
+  background: #fff;
+  font-weight: 600;
+  color: var(--color-ink);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.toggleButtonActive:hover {
+  background: #fff;
 }
 
 .activeFilterBar {

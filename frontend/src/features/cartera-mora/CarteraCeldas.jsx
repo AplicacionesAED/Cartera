@@ -44,7 +44,7 @@ export function BarraMora({ pct }) {
   if (pct == null) return <span className={styles.muted}>—</span>;
   return (
     <div className={styles.barraMora}>
-      <span className={styles.barraMoraValor}>{pct.toFixed(1)}%</span>
+      <span className={styles.barraMoraValor}>{pct.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</span>
       <span className={styles.barraMoraPista}>
         <span className={styles.barraMoraRelleno} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
       </span>

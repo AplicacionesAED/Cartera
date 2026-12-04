@@ -15,17 +15,17 @@
 // tenía el legado con react-table, solo que acá pasa incluso sin pasar por
 // su algoritmo de layout.
 //
-// Simplificacion deliberada: sin las 5 filas de KPI/grafico de tendencia que
-// tenia la version anterior de esta pagina en Cartera -- el legado
-// (ReportePlanRecaudo.jsx) NUNCA tuvo eso, es contenido que le pertenece a
-// Resumen Gerencial (ver ResumenPage.jsx). Este modulo es puramente la tabla
-// de drill-down por inmueble/mes, igual que el legado.
+// Rediseño 2026-12-03 (mockup Dashboard): franja de 4 cifras, el gráfico de
+// barras proyectado vs. recaudado por mes (ApexCharts, con los mismos totales
+// mensuales que trae el backend) y la tabla de drill-down por inmueble/mes.
+// La tendencia con acumulados sigue siendo del Resumen Gerencial.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, Fragment } from 'react';
+import { Link } from 'react-router-dom';
 import ExcelJS from 'exceljs';
-import { Search, Layers, MapPin, Building, X, Download, CalendarRange, Maximize2, Minimize2, History, Briefcase, Warehouse, ExternalLink, ChevronUp, ChevronDown, ChevronsUpDown, Building2, Wallet, Hourglass, AlertTriangle, TrendingUp } from 'lucide-react';
+import { X, Download, Maximize2, Minimize2, Briefcase, Warehouse, ExternalLink, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { CampoMes } from '../../components/ui/CampoMes.jsx';
-import { Field, TextInput } from '../../components/ui/Field.jsx';
 import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
+import { ErrorCarga, FilaEstado, VacioSinResultados } from '../../components/estados/index.js';
 import { frentesDisponibles, torresDisponibles, podarSeleccion } from '../../utils/cascadaFiltros.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
@@ -35,11 +35,15 @@ import { getDashboardRecaudo } from '../../api/dashboard.js';
 import { formatCOP, formatDate } from '../../utils/format.js';
 import { etiquetaEtapa } from '../../utils/etapas.js';
 import { Checkbox } from '../../components/ui/Checkbox.jsx';
-import { StatTile } from './StatTile.jsx';
+import { FranjaCifras, FiltroCompacto, BuscadorLista, SegmentoEtiquetado, Leyenda } from './Tablero.jsx';
+import { ProyectadoRecaudadoBarras, COLOR_PROYECTADO, COLOR_RECAUDADO } from './charts/ProyectadoRecaudadoBarras.jsx';
+import { ListaMovilDashboard, mesActual, etiquetaMesLarga, etiquetaMesConAnio } from './ListaMovilDashboard.jsx';
 import { InfoTooltip } from '../../components/ui/InfoTooltip.jsx';
 import { INFO_COLUMNAS_DASHBOARD_BAIA, INFO_MES_DASHBOARD_BAIA } from './infoColumnasDashboardBaia.js';
 import dashStyles from './Dashboard.module.css';
 import styles from './DashboardPage.module.css';
+import r from '../../components/ui/Registro.module.css';
+import t from './Tablero.module.css';
 import { rutaApp } from '../../utils/rutas.js';
 
 function claveFila(fila) {
@@ -84,7 +88,8 @@ function ambosEnCero(fila, mes, alcancePlan) {
 // Columnas fijas (identidad + cifras del inmueble) -- ancho en px para el
 // <colgroup> y que costado (izquierda) queda "sticky" al hacer scroll
 // horizontal con cientos de columnas de mes a la derecha.
-const COLUMNAS_FIJAS = [
+// Columnas del Excel exportado: todas las cifras del inmueble, como antes del rediseño.
+const COLUMNAS_EXCEL = [
   { id: 'etapa', header: 'Etapa', width: 70, sortable: true, render: (f) => (f.etapa ? etiquetaEtapa(f.etapa) : '—') },
   { id: 'frente', header: 'Frente', width: 120, sortable: true, render: (f) => f.frente ?? '—' },
   { id: 'torre', header: 'Torre', width: 70, sortable: true, render: (f) => (f.torre != null ? `Torre ${f.torre}` : '—') },
@@ -99,7 +104,36 @@ const COLUMNAS_FIJAS = [
   { id: 'cuotasEnMora', header: 'Cuotas vencidas (total)', width: 130, sortable: true, align: 'right', tone: 'danger', render: (f) => (f.cuotasEnMora ? f.cuotasEnMora : '—') },
   { id: 'montoEnMora', header: 'Valor cuotas vencidas (total)', width: 190, sortable: true, align: 'right', tone: 'danger', render: (f) => (f.montoEnMora ? formatCOP(f.montoEnMora) : '—') },
 ];
-const COLUMNAS_STICKY_IDS = ['etapa', 'frente', 'torre', 'unidad'];
+// Columnas en pantalla (rediseño 2026-12-03, mockup Dashboard): el inmueble en dos líneas (nomenclatura y su ubicación),
+// valor, abonado, por recaudar y lo vencido. Las demás cifras siguen en el Excel.
+// Sin repetir: en Isla Laguna o The Plaza la etapa y el frente se llaman igual.
+const ubicacionInmueble = (f) => [...new Set([f.etapa ? etiquetaEtapa(f.etapa) : null, f.frente, f.torre != null ? `Torre ${f.torre}` : null].filter(Boolean))].join(' · ');
+const COLUMNAS_FIJAS = [
+  {
+    id: 'unidad', header: 'Inmueble', width: 230, sortable: true, className: styles.celdaInmueble,
+    render: (f) => (
+      <>
+        {f.negocioId
+          ? <Link className={styles.unidad} to={`/negocios/inv-${f.id}`} onClick={(e) => e.stopPropagation()}>{f.unidad ?? '—'}</Link>
+          : <span className={styles.unidad}>{f.unidad ?? '—'}</span>}
+        <span className={styles.sub}>{ubicacionInmueble(f) || '—'}</span>
+      </>
+    ),
+  },
+  { id: 'valorInmueble', header: 'Valor del inmueble', width: 170, sortable: true, align: 'right', render: (f) => formatCOP(f.valorInmueble) },
+  { id: 'totalAbonado', header: 'Total abonado', width: 160, sortable: true, align: 'right', tone: 'success', render: (f) => formatCOP(f.totalAbonado) },
+  { id: 'pendienteRecaudar', header: 'Por recaudar', width: 160, sortable: true, align: 'right', tone: 'warning', render: (f) => formatCOP(pendienteDe(f)) },
+  {
+    id: 'montoEnMora', header: 'Vencido', width: 140, sortable: true, align: 'right',
+    render: (f) => (f.montoEnMora ? (
+      <>
+        <span className={styles['tono-danger']}>{formatCOP(f.montoEnMora)}</span>
+        <span className={styles.subDer}>{f.cuotasEnMora} {f.cuotasEnMora === 1 ? 'cuota' : 'cuotas'}</span>
+      </>
+    ) : <span className={styles.vacio}>—</span>),
+  },
+];
+const COLUMNAS_STICKY_IDS = ['unidad'];
 // Estimado a partir de los anchos declarados en <colgroup> -- solo sirve de
 // semilla para el primer render (evita un parpadeo con las columnas
 // superpuestas antes de medir). El offset real que se usa para pintar viene
@@ -261,7 +295,7 @@ export function DashboardPage() {
         colsMeses.push({ mes, tipo: 'porRecaudar', mesIdx });
       });
 
-      const FIJAS = COLUMNAS_FIJAS.map((c) => ({ header: c.header, key: c.id, width: Math.max(10, Math.round(c.width / 8)) }));
+      const FIJAS = COLUMNAS_EXCEL.map((c) => ({ header: c.header, key: c.id, width: Math.max(10, Math.round(c.width / 8)) }));
 
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Dashboard');
@@ -436,143 +470,164 @@ export function DashboardPage() {
     }
   }
 
-  const [filtrosAvanzados, setFiltrosAvanzados] = useState(false);
+  const mesHoy = mesActual();
+  // Sin periodo elegido, el gráfico muestra los 12 meses que terminan en el actual; con periodo, los del periodo.
+  // En el celular, 6 meses (los que caben legibles).
+  const mesesGrafico = filtros.mesDesde || filtros.mesHasta ? mesesFiltrados : meses.filter((m) => m <= mesHoy).slice(window.matchMedia('(max-width: 720px)').matches ? -6 : -12);
+  const tf = meta.totalesColumnasFijas;
+  const totalInmuebles = meta.pagination?.total ?? 0;
 
   return (
     <div className={enfocado ? styles.enfocado : styles.page}>
       <div className={dashStyles.header}>
         <div className={dashStyles.headerText}>
-          <h1 className={dashStyles.title}>Dashboard: Plan de pagos vs. Recaudo</h1>
-          <p className={dashStyles.subtitle}>Drill-down por inmueble, mes a mes.</p>
+          <h1 className={dashStyles.title}>Plan de pagos vs. recaudo</h1>
+          {!enfocado && <p className={dashStyles.subtitle}>Compara, inmueble por inmueble y mes a mes, lo que espera el plan de pagos de Zoho contra lo que la fiducia registra como pagado.</p>}
         </div>
-        <div className={styles.headerActions}>
+        <div className={dashStyles.headerActions}>
           {filasResaltadas.size > 0 && (
             <button className={styles.limpiarResaltado} onClick={() => setFilasResaltadas(new Set())}>
               <X size={13} /> Quitar resaltado ({filasResaltadas.size})
             </button>
           )}
           <Button variant="secondary" onClick={toggleEnfocado}>
-            {enfocado ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            {enfocado ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             {enfocado ? 'Salir de pantalla completa' : 'Pantalla completa'}
           </Button>
           <Button variant="secondary" onClick={handleExport} disabled={exportando || !resultado || meta.pagination?.total === 0}>
-            <Download size={14} /> {exportando ? 'Exportando…' : 'Exportar a Excel'}
+            <Download size={16} /> {exportando ? 'Exportando…' : 'Exportar a Excel'}
           </Button>
         </div>
       </div>
 
-      {error && <div className={dashStyles.formError}>{error}</div>}
+      <section className={t.filtros} aria-label="Filtros">
+        <div className={t.filtrosFila}>
+          <BuscadorLista value={filtros.search} onChange={(v) => actualizarFiltro('search', v)} placeholder="Nomenclatura o frente/torre…" ancho={300} />
+          {(meta.etapasDisponibles?.length ?? 0) > 0 && (
+            <FiltroCompacto etiqueta="Etapa" activo={filtros.etapa.length > 0}>
+              <MultiSelect options={meta.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={filtros.etapa} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas" />
+            </FiltroCompacto>
+          )}
+          {(meta.frentesDisponibles?.length ?? 0) > 0 && (
+            <FiltroCompacto etiqueta="Frente" activo={filtros.frente.length > 0}>
+              <MultiSelect options={frenteOptions} value={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos" />
+            </FiltroCompacto>
+          )}
+          {filtros.frente.length > 0 && torreOptions.length > 0 && (
+            <FiltroCompacto etiqueta="Torre" activo={filtros.torre.length > 0}>
+              <MultiSelect options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas" />
+            </FiltroCompacto>
+          )}
+          {meses.length > 0 && (
+            <FiltroCompacto etiqueta="Periodo" activo={Boolean(filtros.mesDesde || filtros.mesHasta)}>
+              <div className={styles.campoPeriodo}>
+                <CampoMes
+                  rango
+                  value={{ desde: filtros.mesDesde, hasta: filtros.mesHasta }}
+                  disponibles={new Set(meses)}
+                  placeholder="Todos los meses"
+                  onChange={({ desde, hasta }) => { actualizarFiltro('mesDesde', desde); actualizarFiltro('mesHasta', hasta); }}
+                  onLimpiar={() => { actualizarFiltro('mesDesde', ''); actualizarFiltro('mesHasta', ''); }}
+                />
+              </div>
+            </FiltroCompacto>
+          )}
+          {hasFilters && <button type="button" className={r.limpiar} onClick={clearFilters}>Limpiar filtros</button>}
+        </div>
+        <div className={t.filtrosFila}>
+          <SegmentoEtiquetado etiqueta="Ver" valor={vistaMeses} onChange={setVistaMeses} opciones={[{ value: 'ambos', label: 'Ambos' }, { value: 'esperado', label: 'Proyectado' }, { value: 'recaudado', label: 'Recaudado' }]} />
+          <SegmentoEtiquetado etiqueta="Plan" valor={alcancePlan} onChange={setAlcancePlan} opciones={[{ value: 'ambos', label: 'Ambos (100%)' }, { value: 'inicial', label: 'Cuota inicial (30%)' }, { value: 'contraentrega', label: 'Contraentrega (70%)' }]} />
+          <Checkbox label="Solo con movimientos" checked={Boolean(filtros.conMovimientos)} onChange={(e) => actualizarFiltro('conMovimientos', e.target.checked)} />
+        </div>
+      </section>
 
-      <div className={styles.toolbarCard}>
-        <div className={styles.filtrosGrid}>
-        <Field className={styles.campoBusqueda} label={<span className={styles.labelConIcono}><Search size={13} />Buscar</span>}>
-          {(p) => <TextInput {...p} value={filtros.search} onChange={(e) => actualizarFiltro('search', e.target.value)} placeholder="Nomenclatura o Frente/Torre…" />}
-        </Field>
-        {(meta.etapasDisponibles?.length ?? 0) > 0 && (
-          <Field className={styles.campoFiltro} label={<span className={styles.labelConIcono}><Layers size={13} />Etapa</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={meta.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={filtros.etapa} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas las etapas" />
-            )}
-          </Field>
-        )}
-        {(meta.frentesDisponibles?.length ?? 0) > 0 && (
-          <Field className={styles.campoFiltro} label={<span className={styles.labelConIcono}><MapPin size={13} />Frente</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={frenteOptions} value={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos los frentes" />
-            )}
-          </Field>
-        )}
-        {filtros.frente.length > 0 && torreOptions.length > 0 && (
-          <Field className={styles.campoFiltro} label={<span className={styles.labelConIcono}><Building size={13} />Torre</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas las torres" />
-            )}
-          </Field>
-        )}
-        <button type="button" className={styles.masFiltros} onClick={() => setFiltrosAvanzados((v) => !v)} aria-expanded={filtrosAvanzados} title="Fechas, vista (ambos, proyectado, recaudado) y plan (30% / 70%)">
-          {filtrosAvanzados ? 'Menos filtros' : 'Más filtros'}
-        </button>
-        </div>
-        {filtrosAvanzados && (
-        <div className={styles.controlesFila}>
-        {meses.length > 0 && (
-          <Field className={styles.campoFiltro} label={<span className={styles.labelConIcono}><CalendarRange size={13} />Periodo (meses)</span>}>
-            {(p) => (
-              <CampoMes
-                id={p.id}
-                rango
-                value={{ desde: filtros.mesDesde, hasta: filtros.mesHasta }}
-                disponibles={new Set(meses)}
-                placeholder="Todos los meses"
-                onChange={({ desde, hasta }) => { actualizarFiltro('mesDesde', desde); actualizarFiltro('mesHasta', hasta); }}
-                onLimpiar={() => { actualizarFiltro('mesDesde', ''); actualizarFiltro('mesHasta', ''); }}
-              />
-            )}
-          </Field>
-        )}
-        <div className={styles.filtroLabelWrap}>
-          <span className={styles.filtroLabel}>Ver</span>
-          <div className={dashStyles.toggleGroup}>
-            {[{ v: 'ambos', l: 'Ambos' }, { v: 'esperado', l: 'Proyectado' }, { v: 'recaudado', l: 'Recaudado' }].map(({ v, l }) => (
-              <button key={v} type="button" className={`${dashStyles.toggleButton} ${vistaMeses === v ? dashStyles.toggleButtonActive : ''}`} onClick={() => setVistaMeses(v)}>{l}</button>
-            ))}
-          </div>
-        </div>
-        <div className={styles.filtroLabelWrap}>
-          <span className={styles.filtroLabel}>Plan</span>
-          <div className={dashStyles.toggleGroup}>
-            {[{ v: 'ambos', l: 'Ambos (100%)' }, { v: 'inicial', l: 'Cuota inicial (30%)' }, { v: 'contraentrega', l: 'Contraentrega (70%)' }].map(({ v, l }) => (
-              <button key={v} type="button" className={`${dashStyles.toggleButton} ${alcancePlan === v ? dashStyles.toggleButtonActive : ''}`} onClick={() => setAlcancePlan(v)}>{l}</button>
-            ))}
-          </div>
-        </div>
-        <Checkbox label="Solo con movimientos" checked={Boolean(filtros.conMovimientos)} onChange={(e) => actualizarFiltro('conMovimientos', e.target.checked)} />
-        {hasFilters && (
-          <button className={styles.limpiarFiltros} onClick={clearFilters}>
-            <X size={13} /> Limpiar filtros
-          </button>
-        )}
-        </div>
-        )}
-      </div>
-
-      {meses.length > 0 && mesesFiltrados.length === 0 && (
-        <p className={styles.avisoRango}>No hay meses en el rango seleccionado — ajusta Desde/Hasta.</p>
+      {error && !resultado && (
+        <section className={styles.card}><ErrorCarga titulo="No se pudo cargar el plan de pagos." mensaje={error} onReintentar={() => setSort((s) => ({ ...s }))} /></section>
       )}
 
-      {meta.totalesColumnasFijas && !cargando && !enfocado && (
-        <div className={`${dashStyles.statsGrid}`}>
-          <StatTile label="Valor del portafolio filtrado" value={formatCOP(meta.totalesColumnasFijas.valorPortafolio ?? 0)} icon={Building2} tone="primary" />
-          <StatTile label="Total abonado" value={formatCOP(meta.totalesColumnasFijas.totalAbonado ?? 0)} icon={Wallet} tone="success" />
-          <StatTile label="Por recaudar" value={formatCOP(meta.totalesColumnasFijas.pendienteRecaudar ?? 0)} icon={Hourglass} tone="neutral" />
-          <StatTile label="Valor proyectado" value={formatCOP((meta.totalesColumnasFijas.totalAbonado ?? 0) + (meta.totalesColumnasFijas.pendienteRecaudar ?? 0))} icon={TrendingUp} tone="primary" />
-          <StatTile label={`En mora (${meta.totalesColumnasFijas.cuotasEnMora ?? 0} cuotas)`} value={formatCOP(meta.totalesColumnasFijas.montoEnMora ?? 0)} icon={AlertTriangle} tone="warning" warning={(meta.totalesColumnasFijas.montoEnMora ?? 0) > 0} />
-        </div>
+      {tf && !enfocado && (
+        <FranjaCifras cifras={[
+          { label: 'Valor del portafolio filtrado', valor: formatCOP(tf.valorPortafolio ?? 0), nota: `${totalInmuebles.toLocaleString('es-CO')} ${totalInmuebles === 1 ? 'inmueble' : 'inmuebles'}` },
+          { label: 'Total abonado', valor: formatCOP(tf.totalAbonado ?? 0), nota: tf.valorPortafolio > 0 ? `${Math.round(((tf.totalAbonado ?? 0) / tf.valorPortafolio) * 100)}% del portafolio` : null, tono: 'success' },
+          { label: 'Por recaudar', valor: formatCOP(tf.pendienteRecaudar ?? 0), nota: 'Saldo de cuota inicial y crédito' },
+          { label: `En mora (${(tf.cuotasEnMora ?? 0).toLocaleString('es-CO')} ${tf.cuotasEnMora === 1 ? 'cuota' : 'cuotas'})`, valor: formatCOP(tf.montoEnMora ?? 0), nota: 'Cuotas vencidas sin pagar completas', tono: (tf.montoEnMora ?? 0) > 0 ? 'danger' : null },
+        ]} />
       )}
 
-      <div className={styles.card}>
-        {cargando ? (
-          <p className={dashStyles.loadingState}>Cargando…</p>
-        ) : (
-          <TablaDashboard
-            filas={meta.data ?? []}
-            mesesFiltrados={mesesFiltrados}
-            vistaMeses={vistaMeses}
-            alcancePlan={alcancePlan}
-            totales={totalesActivos ?? {}}
-            totalesColumnasFijas={meta.totalesColumnasFijas}
-            filasResaltadas={filasResaltadas}
-            toggleResaltado={toggleResaltado}
-            abrirMenuContextual={abrirMenuContextual}
-            sort={sort}
-            onSort={handleSort}
-          />
+      {resultado && !enfocado && (
+        <section className={t.tarjeta} aria-label="Proyectado vs. recaudado por mes">
+          <div className={t.tarjetaCabeza}>
+            <div>
+              <h2 className={t.tarjetaTitulo}>Proyectado vs. recaudado por mes</h2>
+              <p className={t.tarjetaAyuda}>
+                Totales del portafolio filtrado, en millones de pesos.{mesesGrafico.includes(mesHoy) ? ` ${etiquetaMesLarga(mesHoy)} va al día ${new Date().getDate()}.` : ''}
+              </p>
+            </div>
+            <Leyenda items={[
+              ...(vistaMeses !== 'recaudado' ? [{ color: COLOR_PROYECTADO, texto: 'Proyectado' }] : []),
+              ...(vistaMeses !== 'esperado' ? [{ color: COLOR_RECAUDADO, texto: 'Recaudado' }] : []),
+            ]} />
+          </div>
+          {mesesGrafico.length > 0 ? (
+            <div className={styles.grafico}>
+              <ProyectadoRecaudadoBarras meses={mesesGrafico} totales={totalesActivos ?? {}} vista={vistaMeses} />
+            </div>
+          ) : (
+            <VacioSinResultados
+              titulo="No hay cuotas ni pagos en este periodo"
+              texto="El plan de pagos no tiene cuotas y la fiducia no registra pagos con los filtros actuales."
+              onLimpiar={hasFilters ? clearFilters : undefined}
+            />
+          )}
+        </section>
+      )}
+
+      <section className={styles.card} aria-label="Detalle por inmueble">
+        {!enfocado && (
+          <div className={t.tarjetaCabeza}>
+            <div>
+              <h2 className={t.tarjetaTitulo}>Detalle por inmueble</h2>
+              <p className={t.tarjetaAyuda}>Clic en el inmueble para ver el negocio y en la fila para resaltarla. Las columnas del inmueble quedan fijas al desplazarte por los meses.</p>
+            </div>
+            <span className={styles.notaCabeza}>Clic derecho: ver negocio, inmueble u oportunidad</span>
+          </div>
+        )}
+        {error && resultado && <ErrorCarga titulo="No se pudo cargar el detalle por inmueble." mensaje={error} onReintentar={() => setSort((s) => ({ ...s }))} />}
+        {cargando && !resultado ? (
+          <p className={dashStyles.loadingState} style={{ padding: '16px 22px' }}>Cargando…</p>
+        ) : !error && (
+          <>
+            <TablaDashboard
+              filas={meta.data ?? []}
+              mesesFiltrados={mesesFiltrados}
+              vistaMeses={vistaMeses}
+              alcancePlan={alcancePlan}
+              totales={totalesActivos ?? {}}
+              totalesColumnasFijas={meta.totalesColumnasFijas}
+              filasResaltadas={filasResaltadas}
+              toggleResaltado={toggleResaltado}
+              abrirMenuContextual={abrirMenuContextual}
+              sort={sort}
+              onSort={handleSort}
+              mesHoy={mesHoy}
+              hayFiltros={Boolean(hasFilters)}
+              onLimpiar={clearFilters}
+            />
+            <ListaMovilDashboard
+              filas={meta.data ?? []}
+              mes={mesesFiltrados.includes(mesHoy) ? mesHoy : mesesFiltrados[mesesFiltrados.length - 1]}
+              alcancePlan={alcancePlan}
+              enlace={(f) => (f.negocioId ? `/negocios/inv-${f.id}` : `/inventario/${f.id}`)}
+              titulo={(f) => f.unidad ?? '—'}
+              sub={(f) => [ubicacionInmueble(f), f.comprador].filter(Boolean).join(' · ')}
+            />
+          </>
         )}
 
-        {meta.pagination && (
-          <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={setPagina} />
+        {meta.pagination && !error && (
+          <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={setPagina} sustantivo="inmuebles" singular="inmueble" />
         )}
-      </div>
+      </section>
 
       {menuContextual && (
         <div className={styles.contextMenu} style={{ top: menuContextual.y, left: menuContextual.x }} onClick={(e) => e.stopPropagation()}>
@@ -599,7 +654,7 @@ export function DashboardPage() {
   );
 }
 
-function TablaDashboard({ filas, mesesFiltrados, vistaMeses, alcancePlan, totales, totalesColumnasFijas, filasResaltadas, toggleResaltado, abrirMenuContextual, sort, onSort }) {
+function TablaDashboard({ filas, mesesFiltrados, vistaMeses, alcancePlan, totales, totalesColumnasFijas, filasResaltadas, toggleResaltado, abrirMenuContextual, sort, onSort, mesHoy, hayFiltros, onLimpiar }) {
   const scrollRef = useRef(null);
   const stickyRefs = useRef({});
   const [stickyLefts, setStickyLefts] = useState(() => ({ ...STICKY_LEFT_ESTIMADO }));
@@ -639,7 +694,7 @@ function TablaDashboard({ filas, mesesFiltrados, vistaMeses, alcancePlan, totale
                   key={col.id}
                   ref={esSticky ? (el) => { if (el) stickyRefs.current[col.id] = el; } : undefined}
                   rowSpan={2}
-                  className={`${styles.thFija} ${esSticky ? styles.sticky : ''} ${col.id === 'montoEnMora' ? styles.bordeDerFuerte : ''}`}
+                  className={`${styles.thFija} ${col.align === 'right' ? styles.numCell : ''} ${col.className ?? ''} ${esSticky ? styles.sticky : ''} ${col.id === 'montoEnMora' ? styles.bordeDerFuerte : ''}`}
                   style={esSticky ? { left: stickyLefts[col.id] } : undefined}
                   onClick={col.sortable ? () => onSort(col.id) : undefined}
                 >
@@ -658,7 +713,7 @@ function TablaDashboard({ filas, mesesFiltrados, vistaMeses, alcancePlan, totale
                   colSpan={nSub}
                   className={`${styles.thMesGrupo} ${mesIdx % 2 === 1 ? styles.thMesImpar : ''} ${mesIdx > 0 ? styles.bordeMes : ''}`}
                 >
-                  {formatMesLabel(mes)}
+                  {etiquetaMesConAnio(mes)}{mes === mesHoy ? ' · en curso' : ''}
                 </th>
               );
             })}
@@ -676,16 +731,11 @@ function TablaDashboard({ filas, mesesFiltrados, vistaMeses, alcancePlan, totale
         {mesesFiltrados.length > 0 && (
           <tfoot>
             <tr className={styles.filaTotal}>
-              <td colSpan={4} className={`${styles.sticky} ${styles.totalLabel}`} style={{ left: 0 }}>Total del portafolio filtrado</td>
+              <td className={`${styles.sticky} ${styles.totalLabel}`} style={{ left: 0 }}>Total del portafolio filtrado</td>
               <td className={styles.numCell}>{formatCOP(totalesColumnasFijas?.valorInmueble ?? 0)}</td>
-              <td className={styles.numCell}>{formatCOP(totalesColumnasFijas?.valorCuotaInicial ?? 0)}</td>
-              <td className={`${styles.numCell} ${styles['tono-success']}`}>{formatCOP(totalesColumnasFijas?.abonadoCuotaInicial ?? 0)}</td>
-              <td />
-              <td className={styles.numCell}>{formatCOP(totalesColumnasFijas?.valorSaldoContraentrega ?? 0)}</td>
               <td className={`${styles.numCell} ${styles['tono-success']}`}>{formatCOP(totalesColumnasFijas?.totalAbonado ?? 0)}</td>
               <td className={`${styles.numCell} ${styles['tono-warning']}`}>{formatCOP(totalesColumnasFijas?.pendienteRecaudar ?? 0)}</td>
-              <td className={`${styles.numCell} ${styles['tono-danger']}`}>{totalesColumnasFijas?.cuotasEnMora ?? 0}</td>
-              <td className={`${styles.numCell} ${styles['tono-danger']}`}>{formatCOP(totalesColumnasFijas?.montoEnMora ?? 0)}</td>
+              <td className={`${styles.numCell} ${styles['tono-danger']} ${styles.bordeDerFuerte}`}>{formatCOP(totalesColumnasFijas?.montoEnMora ?? 0)}</td>
               {mesesFiltrados.map((mes) => (
                 <Fragment key={mes}>
                   {vistaMeses !== 'recaudado' && <td className={styles.numCell}>{formatCOP(totales[mes]?.esperado ?? 0)}</td>}
@@ -698,7 +748,9 @@ function TablaDashboard({ filas, mesesFiltrados, vistaMeses, alcancePlan, totale
         )}
         <tbody>
           {filas.length === 0 ? (
-            <tr><td colSpan={COLUMNAS_FIJAS.length + mesesFiltrados.length * 3} className={styles.sinResultados}>Sin resultados.</td></tr>
+            <FilaEstado columnas={COLUMNAS_FIJAS.length + mesesFiltrados.length * 3}>
+              <VacioSinResultados titulo="Ningún inmueble coincide con estos filtros" onLimpiar={hayFiltros ? onLimpiar : undefined} />
+            </FilaEstado>
           ) : (
             filas.map((fila) => {
               const clave = claveFila(fila);
@@ -715,7 +767,7 @@ function TablaDashboard({ filas, mesesFiltrados, vistaMeses, alcancePlan, totale
                     return (
                       <td
                         key={col.id}
-                        className={`${col.align === 'right' ? styles.numCell : ''} ${col.mono ? styles.monoCell : ''} ${col.tone ? styles[`tono-${col.tone}`] : ''} ${esSticky ? styles.sticky : ''} ${col.id === 'montoEnMora' ? styles.bordeDerFuerte : ''}`}
+                        className={`${col.align === 'right' ? styles.numCell : ''} ${col.mono ? styles.monoCell : ''} ${col.className ?? ''} ${col.tone ? styles[`tono-${col.tone}`] : ''} ${esSticky ? styles.sticky : ''} ${col.id === 'montoEnMora' ? styles.bordeDerFuerte : ''}`}
                         style={esSticky ? { left: stickyLefts[col.id] } : undefined}
                       >
                         {col.render(fila)}

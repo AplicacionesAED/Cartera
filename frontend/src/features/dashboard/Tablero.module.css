@@ -1,0 +1,339 @@
+/* Piezas de los tableros de cartera (rediseño 2026-12-03). Ver Tablero.jsx. */
+
+/* ---------- Franja de cifras ---------- */
+.franja {
+  grid-template-columns: minmax(0, 1.5fr) repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.celda {
+  min-width: 0;
+}
+
+a.celda:hover {
+  background: var(--color-surface);
+}
+
+.cifra {
+  white-space: nowrap;
+}
+
+.nota {
+  white-space: normal;
+}
+
+.tonoPeligro {
+  color: var(--color-danger-ink);
+}
+
+.tonoAviso {
+  color: var(--color-warning-ink);
+}
+
+.tonoExito {
+  color: var(--color-success-ink);
+}
+
+@media (max-width: 720px) {
+  /* En el celular: la primera cifra arriba y las demás como filas "etiqueta — valor". */
+  .franja {
+    grid-template-columns: 1fr;
+  }
+
+  .celda:not(.celdaPrincipal) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    padding: 14px 18px;
+  }
+
+  .celda:not(.celdaPrincipal) .cifra {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    font-size: 1.125rem;
+    text-align: right;
+  }
+
+  .celda:not(.celdaPrincipal) .nota {
+    grid-column: 1 / -1;
+    text-align: right;
+  }
+
+  .celdaPrincipal {
+    padding: 18px;
+  }
+
+  .celdaPrincipal .cifra {
+    font-size: 1.75rem;
+    white-space: normal;
+  }
+}
+
+/* ---------- Pestañas subrayadas ---------- */
+.pestanas {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+}
+
+.pestana {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 12px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pestana:hover {
+  color: var(--color-ink);
+}
+
+.pestanaActiva {
+  border-bottom-color: var(--color-primary);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.pestanaCuenta {
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pestanaActiva .pestanaCuenta {
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+}
+
+/* ---------- Selector compacto "Etiqueta: valor" ---------- */
+.compacto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 150px;
+  max-width: 280px;
+  height: 40px;
+  padding-left: 12px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font-size: 0.875rem;
+}
+
+.compactoActivo {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, white);
+  background: var(--color-info-surface);
+}
+
+.compactoEtiqueta {
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+.compacto > :last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* El MultiSelect (o un <select>) adentro pierde su caja: la pone el contenedor. */
+.compacto button[aria-haspopup='listbox'],
+.compacto select {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 10px 0 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.compacto button[aria-haspopup='listbox'] > span:first-child {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.compacto button[aria-haspopup='listbox']:focus-visible,
+.compacto select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.compacto [role='listbox'] {
+  left: -12px;
+  min-width: 260px;
+}
+
+/* ---------- Segmentado con etiqueta ---------- */
+.segmentoFila {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.segmentoEtiqueta {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+}
+
+.segmento {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.segmentoBoton {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segmentoBoton:hover {
+  color: var(--color-ink);
+}
+
+.segmentoActivo {
+  background: #fff;
+  font-weight: 600;
+  color: var(--color-ink);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+/* ---------- Leyenda ---------- */
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.leyendaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-secondary);
+}
+
+.leyendaCuadro {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.leyendaLinea {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* ---------- Tarjeta con título, ayuda y acción (gráficos y bloques) ---------- */
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.tarjetaCabeza {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 22px 14px;
+}
+
+.tarjetaTitulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.tarjetaAyuda {
+  margin: 2px 0 0;
+  max-width: 720px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.tarjetaCuerpo {
+  padding: 0 22px 20px;
+}
+
+/* Fila de filtros suelta en su tarjeta (Dashboard, Resumen). */
+.filtros {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 22px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.filtrosFila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filtrosFila + .filtrosFila {
+  gap: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.filtrosNota {
+  margin-left: auto;
+  max-width: 460px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+/* En el celular los selectores se parten en varias líneas (un desplazamiento horizontal recortaría sus listas). */
+@media (max-width: 720px) {
+  .filtrosFila > * {
+    max-width: 100%;
+  }
+
+  .filtrosNota {
+    margin-left: 0;
+  }
+
+  .tarjetaCabeza {
+    padding: 16px 16px 12px;
+  }
+
+  .tarjetaCuerpo {
+    padding: 0 16px 16px;
+  }
+}

@@ -424,3 +424,103 @@
 .deltaIgual {
   color: var(--color-ink-muted, #6b7280);
 }
+
+/* ── Rediseño 2026-12-03 (mockup Resumen): tarjetas con cabecera de 22 px, tablas a todo el ancho ── */
+.consolidadoCard,
+.tendenciaCard {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.consolidadoCard > :first-child,
+.consolidadoCabecera {
+  padding: 18px 22px 14px;
+}
+
+.consolidadoTitulo,
+.tendenciaTitulo {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.consolidadoSubtitulo {
+  max-width: 720px;
+  margin-top: 2px;
+}
+
+.consolidadoWrap {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+}
+
+.grupoHeader {
+  text-align: center !important;
+  font-size: 0.75rem;
+}
+
+.colHeader {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+}
+
+.consolidadoTable td {
+  height: 52px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.avisoMeses {
+  padding: 12px 22px;
+  font-style: normal;
+  font-size: 0.8125rem;
+  text-align: left;
+  border-top: 1px solid var(--color-border);
+}
+
+.consolidadoNota {
+  padding: 0 22px 10px;
+}
+
+.tendenciaHeader {
+  padding: 18px 22px 14px;
+}
+
+/* El gráfico (ChartCard) va sin su propio marco dentro de la tarjeta. */
+.tendenciaCard > :last-child {
+  padding: 0 12px 12px;
+  border: 0;
+  border-radius: 0;
+}
+
+.filtroLabel {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-ink-secondary);
+}
+
+.leyendaFila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tendenciaControles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* La barra de filtros queda fija arriba al hacer scroll: se cambian viendo lo que filtran. */
+.filtrosFijos {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+}

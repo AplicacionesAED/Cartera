@@ -19,23 +19,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import ExcelJS from 'exceljs';
-import { AlertTriangle, Search, Building2, MapPin, X, Briefcase, Warehouse, ExternalLink, Download, Layers, Banknote, Percent, CheckCircle2 } from 'lucide-react';
-import { Field, TextInput } from '../../components/ui/Field.jsx';
+import { Briefcase, Warehouse, ExternalLink, Download } from 'lucide-react';
 import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
 import { SortHeader } from '../../components/ui/SortHeader.jsx';
 import { INFO_COLUMNAS_CARTERA_OLIV, INFO_COLUMNAS_CARTERA_OLIV_MORA } from './infoColumnasCarteraOliv.js';
 import { Button } from '../../components/ui/Button.jsx';
-import { Tabs } from '../../components/ui/Tabs.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { CargaPantalla, ErrorCarga, FilaEstado, VacioSinResultados } from '../../components/estados/index.js';
 import { ariaSort } from '../../hooks/useSortableTable.js';
 import { useEstadoRetorno } from '../../hooks/useEstadoRetorno.js';
 import { getCarteraMoraOliv } from '../../api/olivResumen.js';
 import { formatCOP, formatDate } from '../../utils/format.js';
-import { StatTile } from '../dashboard/StatTile.jsx';
-import { CeldaDoble, ChipDias, ValorVencido } from '../cartera-mora/CarteraCeldas.jsx';
-import { CeldaPersona } from '../../components/ui/CeldaPersona.jsx';
+import { CeldaComprador, ChipDias, ValorVencido } from '../cartera-mora/CarteraCeldas.jsx';
+import { RangosMora, CarteraAlDia } from '../cartera-mora/RangosMora.jsx';
+import { FranjaCifras, PestanasSubrayadas, FiltroCompacto, BuscadorLista } from '../dashboard/Tablero.jsx';
 import dashStyles from '../dashboard/Dashboard.module.css';
-import tablaStyles from '../negocios/NegociosPage.module.css';
+import p from '../../components/ui/Pagina.module.css';
+import r from '../../components/ui/Registro.module.css';
 import styles from '../cartera-mora/CarteraMoraPage.module.css';
 import { rutaApp } from '../../utils/rutas.js';
 import { descargarInformeCarteraOliv } from './informeCarteraOliv.js';
@@ -114,8 +114,11 @@ async function descargarLibroCarteraMora(wb, nombreArchivo) {
 }
 
 function fmtPct(v) {
-  return v == null ? '—' : `${v.toFixed(1)}%`;
+  return v == null ? '—' : `${v.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
+
+const numero = (v) => Number(v ?? 0).toLocaleString('es-CO');
+const fmtArea = (v) => v.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const LIMIT = 50;
 
@@ -250,7 +253,6 @@ export function OlivCarteraMoraPage() {
   const resumen = meta.resumen ?? {};
   const porRangoMora = meta.porRangoMora ?? [];
   const conteos = meta.conteos ?? {};
-  const maxMontoRango = Math.max(0, ...porRangoMora.map((r) => r.monto || 0));
   const hasFilters = filtros.search || filtros.torre.length || filtros.estadoInmueble.length || filtros.rango;
 
   function clearFilters() {
@@ -259,210 +261,184 @@ export function OlivCarteraMoraPage() {
   }
 
   const esContraentrega = filtros.vista === 'contraentrega';
+  const filas = meta.data ?? [];
+  const columnas = esContraentrega ? 4 : 7;
+  const rangoActivo = porRangoMora.find((x) => x.rango === filtros.rango);
+  const sinMora = !esContraentrega && resultado && !hasFilters && (resumen.negociosEnMora ?? 0) === 0 && resultado.cotizacionesDisponibles !== false;
 
   return (
     <div className={dashStyles.page}>
       <div className={dashStyles.header}>
         <div className={dashStyles.headerText}>
-          <h1 className={dashStyles.title}>Cartera en Gestión</h1>
+          <h1 className={dashStyles.title}>Cartera en gestión</h1>
           <p className={dashStyles.subtitle}>
             {esContraentrega
-              ? 'Inmuebles cuyo Saldo Contraentrega ya venció — puede reflejar que aún no se ha escriturado, no necesariamente mora activa de cobranza.'
-              : 'Negocios con cuotas atrasadas de la Cuota Inicial — no incluye Saldo Contraentrega, calculado en vivo contra los movimientos reales.'}
+              ? 'Unidades cuyo saldo final ya venció. Puede reflejar que aún no se ha escriturado, no necesariamente mora activa de cobranza.'
+              : 'En Oliv el plan de pagos sale de la cotización aceptada y los datos del negocio de HubSpot. Sin etapa ni frente, y sin marcas de trámite o canje.'}
           </p>
         </div>
         <Button variant="secondary" onClick={handleExport} disabled={exportando || !resultado || meta.pagination?.total === 0}>
-          <Download size={14} /> {exportando ? 'Exportando…' : 'Exportar a Excel'}
+          <Download size={16} /> {exportando ? 'Exportando…' : 'Exportar a Excel'}
         </Button>
       </div>
 
-      <Tabs
+      <PestanasSubrayadas
         ariaLabel="Vista de cartera"
-        value={filtros.vista}
-        onChange={(v) => setFiltros((prev) => ({ ...prev, vista: v, rango: '' }))}
-        tabs={[
-          { key: 'inicial', label: 'Cuota Inicial (mora activa)', badge: conteos.inicial ?? 0 },
-          { key: 'contraentrega', label: 'Saldo Contraentrega vencido', badge: conteos.contraentrega ?? 0 },
+        valor={filtros.vista}
+        onChange={(v) => { setFiltros((prev) => ({ ...prev, vista: v, rango: '' })); setPagina(1); }}
+        opciones={[
+          { value: 'inicial', label: 'Cuota inicial (mora activa)', cuenta: resultado ? numero(conteos.inicial) : null },
+          { value: 'contraentrega', label: 'Saldo contraentrega vencido', cuenta: resultado ? numero(conteos.contraentrega) : null },
         ]}
       />
 
-      {error && <div className={dashStyles.formError}>{error}</div>}
       {resultado && resultado.cotizacionesDisponibles === false && <div className={dashStyles.formError}>No se pudo leer el plan de pagos de las cotizaciones (Centro de Aplicaciones Comerciales). Sin ese plan no se calcula la mora y esta tabla sale vacía. Revisa que esa aplicación esté en línea y vuelve a cargar.</div>}
 
-      {!resultado ? (
-        <p className={dashStyles.loadingState}>Cargando…</p>
+      {!resultado && error && (
+        <section className={p.lista}><ErrorCarga titulo="No se pudo cargar la cartera." mensaje={error} onReintentar={() => cargar(pagina)} /></section>
+      )}
+      {!resultado && !error && <CargaPantalla filas={6} />}
+
+      {resultado && (sinMora ? (
+        <CarteraAlDia contraentrega={conteos.contraentrega ?? 0} onVerContraentrega={() => setFiltros((prev) => ({ ...prev, vista: 'contraentrega', rango: '' }))} />
       ) : (
         <>
           {esContraentrega ? (
-            (resumen.negociosEnMora ?? 0) === 0 ? (
-              <div className={`${styles.alertaContraentrega} ${styles.alertaOk}`}>
-                <CheckCircle2 size={28} className={styles.alertaOkIcono} />
-                <p>No hay inmuebles con Saldo Contraentrega vencido con los filtros actuales.</p>
-              </div>
-            ) : (
-            <div className={styles.alertaContraentrega}>
-              <AlertTriangle size={28} className={styles.alertaIcono} />
-              <p>
-                <b className={styles.alertaNumero}>{resumen.negociosEnMora}</b> inmuebles con Saldo Contraentrega vencido — suman{' '}
-                <b className={styles.alertaNumero}>{formatCOP(resumen.totalMontoEnMora)}</b> pendientes.
-              </p>
-            </div>
-            )
+            <FranjaCifras cifras={[
+              { label: 'Saldo vencido por cobrar', valor: formatCOP(resumen.totalMontoEnMora), nota: 'Lo que falta del saldo final del plan', tono: (resumen.totalMontoEnMora ?? 0) > 0 ? 'danger' : null },
+              { label: 'Unidades con el saldo vencido', valor: numero(resumen.negociosEnMora), nota: 'Con la última cuota del plan vencida' },
+            ]} />
           ) : (
-            <section>
-              <div className={dashStyles.statsGrid}>
-                <StatTile label="Negocios en mora" icon={Briefcase} tone="primary" value={resumen.negociosEnMora ?? 0} description="Negocios con al menos una cuota vencida de la Cuota Inicial." />
-                <StatTile label="Cuotas en mora" icon={Layers} tone="neutral" value={resumen.totalCuotasEnMora ?? 0} description="Total de cuotas vencidas y no cubiertas por completo, sumando todos los negocios filtrados." />
-                <StatTile label="Monto en mora" icon={Banknote} tone="warning" warning={(resumen.totalMontoEnMora ?? 0) > 0} value={formatCOP(resumen.totalMontoEnMora)} description="Suma del valor pendiente de todas las cuotas en mora." />
-                <StatTile label="% mora del portafolio" icon={Percent} tone="neutral" value={fmtPct(resumen.pctMoraPortafolio)} description="Monto en mora sobre el total esperado a la fecha, para los negocios filtrados." />
-              </div>
-            </section>
+            <FranjaCifras cifras={[
+              { label: 'Monto en mora', valor: formatCOP(resumen.totalMontoEnMora), nota: 'Lo que falta pagar de las cuotas vencidas', tono: (resumen.totalMontoEnMora ?? 0) > 0 ? 'danger' : null },
+              { label: 'Negocios en mora', valor: numero(resumen.negociosEnMora), nota: 'Con al menos una cuota vencida' },
+              { label: 'Cuotas en mora', valor: numero(resumen.totalCuotasEnMora), nota: 'Vencidas y no cubiertas del todo' },
+              { label: '% mora del portafolio', valor: fmtPct(resumen.pctMoraPortafolio), nota: 'Sobre lo esperado a la fecha', tono: (resumen.pctMoraPortafolio ?? 0) > 0 ? 'warning' : null },
+            ]} />
           )}
 
           {!esContraentrega && porRangoMora.length > 0 && (
-            <section className={styles.bloque}>
-              <h2 className={styles.bloqueTitulo}>Antigüedad de la mora</h2>
-              <p className={styles.bloqueSub}>Mismo criterio que las hojas de la fiduciaria. Haz clic en un rango para filtrar la tabla.</p>
-              <div className={styles.rangoGrid}>
-                {porRangoMora.map((r, i) => (
-                  <button
-                    key={r.rango}
-                    type="button"
-                    className={`${styles.rangoCard} ${filtros.rango === r.rango ? styles.rangoCardActiva : ''}`}
-                    style={{ '--sev': porRangoMora.length > 1 ? (i / (porRangoMora.length - 1)) * 100 : 100 }}
-                    onClick={() => actualizarFiltro('rango', filtros.rango === r.rango ? '' : r.rango)}
-                  >
-                    <p className={styles.rangoLabel}>{r.label}</p>
-                    <p className={styles.rangoCount}>{r.count}</p>
-                    <p className={styles.rangoMonto}>{formatCOP(r.monto)}</p>
-                    <span className={styles.rangoPista}>
-                      <span className={styles.rangoRelleno} style={{ width: `${maxMontoRango > 0 ? Math.max(4, (r.monto / maxMontoRango) * 100) : 0}%` }} />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
+            <RangosMora rangos={porRangoMora} activo={filtros.rango} onElegir={(v) => actualizarFiltro('rango', v)} />
           )}
 
-          <section className={styles.detalle}>
-            <div className={styles.toolbarCard}>
-            <div className={styles.filtrosGrid}>
-              <Field className={styles.campoBusqueda} label={<span className={styles.labelConIcono}><Search size={13} />Buscar</span>}>
-                {(p) => <TextInput {...p} value={filtros.search} onChange={(e) => actualizarFiltro('search', e.target.value)} placeholder="Torre, unidad, comprador o referencia…" />}
-              </Field>
+          <section className={p.lista} aria-label={esContraentrega ? 'Unidades con saldo vencido' : 'Negocios en mora'}>
+            <div className={p.listaCabeza}>
+              <h2 className={p.listaTitulo}>{esContraentrega ? 'Unidades con saldo vencido' : 'Negocios en mora'}</h2>
+              <span className={styles.notaPie}>Sin filtro de trámite o canje en Oliv</span>
+            </div>
+            <div className={r.herramientas}>
+              <BuscadorLista value={filtros.search} onChange={(v) => actualizarFiltro('search', v)} placeholder="Torre, unidad, comprador o referencia…" />
               {(meta.torresDisponibles?.length ?? 0) > 0 && (
-                <Field className={styles.campoFiltro} label={<span className={styles.labelConIcono}><Building2 size={13} />Torre</span>}>
-                  {(p) => (
-                    <MultiSelect {...p} options={meta.torresDisponibles} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas las torres" />
-                  )}
-                </Field>
+                <FiltroCompacto etiqueta="Torre" activo={filtros.torre.length > 0}>
+                  <MultiSelect options={meta.torresDisponibles} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas" />
+                </FiltroCompacto>
               )}
               {(meta.estadosInmuebleDisponibles?.length ?? 0) > 0 && (
-                <Field className={styles.campoFiltro} label={<span className={styles.labelConIcono}><MapPin size={13} />Estado del inmueble</span>}>
-                  {(p) => (
-                    <MultiSelect {...p} options={meta.estadosInmuebleDisponibles} value={filtros.estadoInmueble} onChange={(v) => actualizarFiltro('estadoInmueble', v)} placeholder="Todos los estados" />
-                  )}
-                </Field>
+                <FiltroCompacto etiqueta="Estado del inmueble" activo={filtros.estadoInmueble.length > 0}>
+                  <MultiSelect options={meta.estadosInmuebleDisponibles} value={filtros.estadoInmueble} onChange={(v) => actualizarFiltro('estadoInmueble', v)} placeholder="Todos" />
+                </FiltroCompacto>
               )}
-              {filtros.rango && (
-                <div className={dashStyles.activeFilterBar}>
-                  Rango: {porRangoMora.find((r) => r.rango === filtros.rango)?.label ?? filtros.rango}
-                  <Button variant="ghost" onClick={() => actualizarFiltro('rango', '')}>Quitar</Button>
-                </div>
+              {rangoActivo && (
+                <FiltroCompacto etiqueta="Atraso" activo>
+                  <select value={filtros.rango} onChange={(e) => actualizarFiltro('rango', e.target.value)} aria-label="Rango de atraso">
+                    <option value="">Todos</option>
+                    {porRangoMora.map((x) => <option key={x.rango} value={x.rango}>{x.label}</option>)}
+                  </select>
+                </FiltroCompacto>
               )}
-              {hasFilters && (
-                <button className={styles.limpiarFiltros} onClick={clearFilters}><X size={13} /> Limpiar filtros</button>
-              )}
-            </div>
+              {hasFilters && <button type="button" className={r.limpiar} onClick={clearFilters}>Limpiar filtros</button>}
             </div>
 
-            {cargando ? (
-              <p className={dashStyles.loadingState}>Cargando…</p>
-            ) : (
-              <>
-                <div className={styles.card}>
-                <div className={styles.tableScroll}>
-                  <table className={`${tablaStyles.table} ${styles.tablaNegocios}`}>
-                    <thead>
+            {error && <ErrorCarga titulo={`No se pudo cargar la lista de ${esContraentrega ? 'unidades' : 'negocios en mora'}.`} mensaje={error} onReintentar={() => cargar(pagina)} />}
+
+            {!error && (
+              <div className={`${p.tableWrap} ${cargando ? styles.recargando : ''}`} data-lenis-prevent aria-busy={cargando}>
+                <table className={`${p.table} ${styles.tabla}`} style={{ minWidth: esContraentrega ? 760 : 1120 }}>
+                  <thead>
+                    <tr>
+                      <th aria-sort={ariaSort(sort, 'unidad')}><SortHeader label="Unidad" sortKey="unidad" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.unidad} sort={sort} onSort={toggleSort} /></th>
+                      <th aria-sort={ariaSort(sort, 'comprador')}><SortHeader label={esContraentrega ? 'Comprador' : 'Propietarios'} sortKey="comprador" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.comprador} sort={sort} onSort={toggleSort} /></th>
                       {esContraentrega ? (
-                        <tr>
-                          <th aria-sort={ariaSort(sort, 'torre')}><SortHeader label="Torre" sortKey="torre" info={INFO_COLUMNAS_CARTERA_OLIV.torre} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'unidad')}><SortHeader label="Nomenclatura" sortKey="unidad" info={INFO_COLUMNAS_CARTERA_OLIV.unidad} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'comprador')}><SortHeader label="Comprador" sortKey="comprador" info={INFO_COLUMNAS_CARTERA_OLIV.comprador} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'referenciaRecaudo')}><SortHeader label="Referencia" sortKey="referenciaRecaudo" info={INFO_COLUMNAS_CARTERA_OLIV.referenciaRecaudo} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'fechaSaldoContraentrega')}><SortHeader label="Fecha vencida" sortKey="fechaSaldoContraentrega" info={INFO_COLUMNAS_CARTERA_OLIV.fechaSaldoContraentrega} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'montoEnMora')}><SortHeader label="Valor pendiente" sortKey="montoEnMora" info={INFO_COLUMNAS_CARTERA_OLIV.montoEnMora} sort={sort} onSort={toggleSort} align="center" /></th>
-                        </tr>
+                        <>
+                          <th className={styles.der} aria-sort={ariaSort(sort, 'fechaSaldoContraentrega')}><SortHeader label="Fecha vencida" sortKey="fechaSaldoContraentrega" info={INFO_COLUMNAS_CARTERA_OLIV.fechaSaldoContraentrega} sort={sort} onSort={toggleSort} align="right" /></th>
+                          <th className={styles.der} aria-sort={ariaSort(sort, 'montoEnMora')}><SortHeader label="Valor pendiente" sortKey="montoEnMora" info={INFO_COLUMNAS_CARTERA_OLIV.montoEnMora} sort={sort} onSort={toggleSort} align="right" /></th>
+                        </>
                       ) : (
-                        <tr>
-                          <th aria-sort={ariaSort(sort, 'unidad')}><SortHeader label="Nomenclatura" sortKey="unidad" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.unidad} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'vista')}><SortHeader label="Vista" sortKey="vista" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.vista} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'referenciaRecaudo')}><SortHeader label="Encargo" sortKey="referenciaRecaudo" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.referenciaRecaudo} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'area')}><SortHeader label="Área (m²)" sortKey="area" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.area} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'comprador')}><SortHeader label="Propietarios" sortKey="comprador" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.comprador} sort={sort} onSort={toggleSort} /></th>
-                          <th aria-sort={ariaSort(sort, 'fechaContrato')}><SortHeader label="Fecha contrato" sortKey="fechaContrato" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.fechaContrato} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'fechaSaldoContraentrega')}><SortHeader label="Fecha últ. pago" sortKey="fechaSaldoContraentrega" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.fechaSaldoContraentrega} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'valorInmueble')}><SortHeader label="Valor venta" sortKey="valorInmueble" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.valorInmueble} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'valorM2')}><SortHeader label="Valor m²" sortKey="valorM2" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.valorM2} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'valorCuotaInicial')}><SortHeader label="Cuota inicial" sortKey="valorCuotaInicial" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.valorCuotaInicial} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'credito')}><SortHeader label="Crédito" sortKey="credito" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.credito} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'totalAbonado')}><SortHeader label="Valor abonado" sortKey="totalAbonado" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.totalAbonado} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'pctRecaudo')}><SortHeader label="% de recaudo" sortKey="pctRecaudo" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.pctRecaudo} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'cuotasEnMora')}><SortHeader label="Cuotas mora" sortKey="cuotasEnMora" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.cuotasEnMora} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'maxDiasAtraso')}><SortHeader label="Días mora" sortKey="maxDiasAtraso" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.maxDiasAtraso} sort={sort} onSort={toggleSort} align="center" /></th>
-                          <th aria-sort={ariaSort(sort, 'montoEnMora')}><SortHeader label="Valor vencido" sortKey="montoEnMora" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.montoEnMora} sort={sort} onSort={toggleSort} align="center" /></th>
-                        </tr>
+                        <>
+                          <th className={styles.der} aria-sort={ariaSort(sort, 'valorInmueble')}><SortHeader label="Valor venta" sortKey="valorInmueble" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.valorInmueble} sort={sort} onSort={toggleSort} align="right" /></th>
+                          <th className={styles.der} aria-sort={ariaSort(sort, 'valorCuotaInicial')}><SortHeader label="Cuota inicial" sortKey="valorCuotaInicial" info={`${INFO_COLUMNAS_CARTERA_OLIV_MORA.valorCuotaInicial} ${INFO_COLUMNAS_CARTERA_OLIV_MORA.credito}`} sort={sort} onSort={toggleSort} align="right" /></th>
+                          <th className={styles.der} aria-sort={ariaSort(sort, 'totalAbonado')}><SortHeader label="Valor abonado" sortKey="totalAbonado" info={`${INFO_COLUMNAS_CARTERA_OLIV_MORA.totalAbonado} ${INFO_COLUMNAS_CARTERA_OLIV_MORA.pctRecaudo}`} sort={sort} onSort={toggleSort} align="right" /></th>
+                          <th className={styles.der} aria-sort={ariaSort(sort, 'maxDiasAtraso')}><SortHeader label="Cuotas · días" sortKey="maxDiasAtraso" info={`${INFO_COLUMNAS_CARTERA_OLIV_MORA.cuotasEnMora} ${INFO_COLUMNAS_CARTERA_OLIV_MORA.maxDiasAtraso}`} sort={sort} onSort={toggleSort} align="right" /></th>
+                          <th className={styles.der} aria-sort={ariaSort(sort, 'montoEnMora')}><SortHeader label="Valor vencido" sortKey="montoEnMora" info={INFO_COLUMNAS_CARTERA_OLIV_MORA.montoEnMora} sort={sort} onSort={toggleSort} align="right" /></th>
+                        </>
                       )}
-                    </thead>
-                    <tbody>
-                      {(meta.data ?? []).length === 0 ? (
-                        <tr><td colSpan={esContraentrega ? 6 : 16} className={styles.sinResultados}>Sin resultados.</td></tr>
-                      ) : esContraentrega ? (
-                        meta.data.map((f) => (
-                          <tr key={f.id} onClick={(e) => abrirFila(e, f)} onContextMenu={(e) => abrirMenuContextual(e, f)} className={styles.filaCtxMenu}>
-                            <td><CeldaDoble arriba="Oliv" abajo={f.torre ?? null} /></td>
-                            <td>{f.unidad ?? '—'}</td>
-                            <td><CeldaPersona nombre={f.comprador} /></td>
-                            <td>{f.referenciaRecaudo ?? ''}</td>
-                            <td className={`${styles.numCellCentro} ${styles.tonoWarning}`}>{formatDate(f.fechaSaldoContraentrega)}</td>
-                            <td className={styles.numCellCentro}><ValorVencido valor={f.montoEnMora} /></td>
-                          </tr>
-                        ))
-                      ) : (
-                        meta.data.map((f) => (
-                          <tr key={f.id} onClick={(e) => abrirFila(e, f)} onContextMenu={(e) => abrirMenuContextual(e, f)} className={styles.filaCtxMenu}>
-                            <td><Link to={`/oliv/negocios/${f.id}`}>{f.unidad ?? f.id}</Link></td>
-                            <td>{f.vista ?? '—'}</td>
-                            <td>{f.referenciaRecaudo ?? ''}</td>
-                            <td className={styles.numCellCentro}>{f.area != null ? f.area.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</td>
-                            <td><CeldaPersona nombre={f.comprador} /></td>
-                            <td className={styles.numCellCentro}>{formatDate(f.fechaContrato)}</td>
-                            <td className={styles.numCellCentro}>{formatDate(f.fechaSaldoContraentrega)}</td>
-                            <td className={styles.numCellCentro}>{f.valorInmueble != null ? formatCOP(f.valorInmueble) : '—'}</td>
-                            <td className={styles.numCellCentro}>{f.valorM2 != null ? formatCOP(f.valorM2) : '—'}</td>
-                            <td className={styles.numCellCentro}>{f.valorCuotaInicial != null ? formatCOP(f.valorCuotaInicial) : '—'}</td>
-                            <td className={styles.numCellCentro}>{f.credito != null ? formatCOP(f.credito) : '—'}</td>
-                            <td className={styles.numCellCentro}>{formatCOP(f.totalAbonado ?? 0)}</td>
-                            <td className={styles.numCellCentro}>{fmtPct(f.pctRecaudo)}</td>
-                            <td className={styles.numCellCentro}>{f.cuotasEnMora}</td>
-                            <td className={styles.numCellCentro}><ChipDias dias={f.maxDiasAtraso} /></td>
-                            <td className={styles.numCellCentro}><ValorVencido valor={f.montoEnMora} /></td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filas.length === 0 ? (
+                      <FilaEstado columnas={columnas}>
+                        <VacioSinResultados titulo={esContraentrega ? 'Ninguna unidad coincide con estos filtros' : 'Ningún negocio en mora coincide con estos filtros'} onLimpiar={hasFilters ? clearFilters : undefined} />
+                      </FilaEstado>
+                    ) : filas.map((f) => (
+                      <tr key={f.id} className={styles.fila} onClick={(e) => abrirFila(e, f)} onContextMenu={(e) => abrirMenuContextual(e, f)}>
+                        <td data-movil="ancho">
+                          <div className={styles.inmueble}>
+                            <Link className={styles.unidad} to={`/oliv/negocios/${f.id}`}>{f.unidad ?? f.id}</Link>
+                            <span className={styles.personaSub}>
+                              {esContraentrega
+                                ? (f.torre ?? '—')
+                                : [f.vista ? `Vista ${String(f.vista).toLowerCase()}` : null, f.area != null ? `${fmtArea(f.area)} m²` : null].filter(Boolean).join(' · ') || '—'}
+                            </span>
+                          </div>
+                        </td>
+                        <td data-movil="ancho">
+                          <CeldaComprador
+                            nombre={f.comprador}
+                            sub={[f.referenciaRecaudo ? `Encargo ${f.referenciaRecaudo}` : null, f.fechaContrato ? formatDate(f.fechaContrato) : null].filter(Boolean).join(' · ')}
+                          />
+                        </td>
+                        {esContraentrega ? (
+                          <>
+                            <td className={`${styles.der} ${styles.tonoWarning}`} data-etiqueta="Fecha vencida">{formatDate(f.fechaSaldoContraentrega)}</td>
+                            <td className={styles.der} data-etiqueta="Valor pendiente"><ValorVencido valor={f.montoEnMora} /></td>
+                          </>
+                        ) : (
+                          <>
+                            <td className={styles.der} data-movil="oculto">
+                              <div className={styles.inmueble}>
+                                <span>{f.valorInmueble != null ? formatCOP(f.valorInmueble) : '—'}</span>
+                                {f.valorM2 != null && <span className={styles.personaSub}>{formatCOP(f.valorM2)}/m²</span>}
+                              </div>
+                            </td>
+                            <td className={styles.der} data-movil="oculto">
+                              <div className={styles.inmueble}>
+                                <span>{f.valorCuotaInicial != null ? formatCOP(f.valorCuotaInicial) : '—'}</span>
+                                {f.credito != null && <span className={styles.personaSub}>Crédito {formatCOP(f.credito)}</span>}
+                              </div>
+                            </td>
+                            <td className={styles.der} data-movil="oculto">
+                              <div className={styles.inmueble}>
+                                <span>{formatCOP(f.totalAbonado ?? 0)}</span>
+                                <span className={styles.personaSub}>{[f.pctRecaudo != null ? fmtPct(f.pctRecaudo) : null, f.fechaSaldoContraentrega ? `pago ${formatDate(f.fechaSaldoContraentrega)}` : null].filter(Boolean).join(' · ')}</span>
+                              </div>
+                            </td>
+                            <td className={styles.der} data-etiqueta="Cuotas · días"><span className={styles.cuotasAtraso}>{f.cuotasEnMora}<ChipDias dias={f.maxDiasAtraso} /></span></td>
+                            <td className={styles.der} data-etiqueta="Valor vencido"><ValorVencido valor={f.montoEnMora} /></td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-                {meta.pagination && (
-                  <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={cargar} />
-                )}
-                </div>
-              </>
+            {meta.pagination && !error && (
+              <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={cargar} sustantivo={esContraentrega ? 'unidades' : 'negocios'} singular={esContraentrega ? 'unidad' : 'negocio'} />
             )}
           </section>
         </>
-      )}
+      ))}
 
       {menuContextual && (
         <div className={styles.contextMenu} style={{ top: menuContextual.y, left: menuContextual.x }} onClick={(e) => e.stopPropagation()}>

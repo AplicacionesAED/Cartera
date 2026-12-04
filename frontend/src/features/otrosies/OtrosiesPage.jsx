@@ -16,14 +16,18 @@
 // después -- solo se dejó de mostrar y de ofrecer como filtro acá.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, ListFilter, RefreshCw, Layers, MapPin, Building, CheckCircle2, Circle, X, FileText } from 'lucide-react';
+import { RefreshCw, CheckCircle2, Circle, FileText } from 'lucide-react';
 import { CeldaComprador, CeldaInmueble } from '../cartera-mora/CarteraCeldas.jsx';
 import { StageBadge } from '../../components/ui/StageBadge.jsx';
-import { Field, TextInput, Select } from '../../components/ui/Field.jsx';
 import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
 import { frentesDisponibles, torresDisponibles, podarSeleccion } from '../../utils/cascadaFiltros.js';
-import { InfoTooltip } from '../../components/ui/InfoTooltip.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { Tabs } from '../../components/ui/Tabs.jsx';
+import { ErrorCarga, FilaEstado, VacioSinDatos, VacioSinResultados, useAvisos } from '../../components/estados/index.js';
+import { FiltroCompacto, BuscadorLista } from '../dashboard/Tablero.jsx';
+import dashStyles from '../dashboard/Dashboard.module.css';
+import p from '../../components/ui/Pagina.module.css';
+import r from '../../components/ui/Registro.module.css';
 import { SortHeader } from '../../components/ui/SortHeader.jsx';
 import { useSortableTable, ariaSort } from '../../hooks/useSortableTable.js';
 import {
@@ -55,10 +59,17 @@ function partirInmueble(label) {
 }
 
 const VERIFICADO_OPCIONES = [
-  { value: '', label: 'Todos' },
-  { value: 'si', label: 'Verificados' },
-  { value: 'no', label: 'Sin verificar' },
+  { value: '', label: 'Todos', conteo: 'todos' },
+  { value: 'si', label: 'Verificados', conteo: 'verificados' },
+  { value: 'no', label: 'Sin verificar', conteo: 'sinVerificar' },
 ];
+
+// "Laura Gómez, 28 nov 2026": quién y cuándo verificó, bajo el botón.
+function quienVerifico(row) {
+  if (!row.verificado || !row.verificadoPor) return null;
+  const fecha = row.verificadoEn ? new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(row.verificadoEn)).replace('.', '') : null;
+  return [row.verificadoPor.nombre, fecha].filter(Boolean).join(', ');
+}
 
 // Check manual de "ya comparé este otrosí contra el CRM" (Jefe Gabriel,
 // 2026-09-24) -- botón clickeable, no una columna de solo lectura: el
@@ -81,7 +92,7 @@ function BotonVerificado({ row, guardando, onToggle }) {
       title={detalle}
     >
       {row.verificado ? <CheckCircle2 size={15} /> : <Circle size={15} />}
-      {row.verificado ? 'Verificado' : 'Sin verificar'}
+      {row.verificado ? 'Verificado' : 'Marcar verificado'}
     </button>
   );
 }
@@ -109,8 +120,7 @@ function SyncStatusBar({ onTerminado }) {
             {status?.status === 'never' && 'Sin sincronizaciones'}
             {status?.status === 'success' && (
               <span>
-                Última sync: <strong>{formatDateTime(status.finalizadoEn)}</strong>{' '}
-                <span className={styles.syncOk}>({status.registrosSync} reg.)</span>
+                Última sincronización: <strong>{formatDateTime(status.finalizadoEn)}</strong> · {Number(status.registrosSync ?? 0).toLocaleString('es-CO')} registros
               </span>
             )}
             {sync.errorInicio && <span className={styles.syncError}>No se pudo iniciar la sincronización: {sync.errorInicio}</span>}
@@ -120,7 +130,7 @@ function SyncStatusBar({ onTerminado }) {
             )}
           </div>
           <button type="button" className={styles.botonSync} onClick={sync.ejecutar}>
-            <RefreshCw size={13} />
+            <RefreshCw size={16} />
             Sincronizar ahora
           </button>
         </>
@@ -154,6 +164,8 @@ export function OtrosiesPage() {
     torresPorEtapaFrente: {},
   });
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
+  const avisos = useAvisos();
   // Id de la fila con un PATCH /verificado en vuelo -- deshabilita SOLO ese
   // botón (no toda la tabla) mientras se confirma, evita doble clic.
   const [guardandoId, setGuardandoId] = useState(null);
@@ -197,6 +209,7 @@ export function OtrosiesPage() {
         limit: 20,
       });
       setResultado(res.data);
+      setError(null);
       setOpciones((prev) => ({
         etapasDisponibles: res.data.etapasDisponibles ?? prev.etapasDisponibles,
         frentesDisponibles: res.data.frentesDisponibles ?? prev.frentesDisponibles,
@@ -204,6 +217,8 @@ export function OtrosiesPage() {
         torresPorFrente: res.data.torresPorFrente ?? prev.torresPorFrente,
         torresPorEtapaFrente: res.data.torresPorEtapaFrente ?? prev.torresPorEtapaFrente,
       }));
+    } catch (err) {
+      setError(err.message);
     } finally {
       setCargando(false);
     }
@@ -246,7 +261,7 @@ export function OtrosiesPage() {
         }));
       }
     } catch (err) {
-      window.alert(err.message || 'No se pudo actualizar la verificación'); // eslint-disable-line no-alert
+      avisos.error(err.message || 'No se pudo actualizar la verificación');
     } finally {
       setGuardandoId(null);
     }
@@ -261,185 +276,116 @@ export function OtrosiesPage() {
   const frenteOptions = frentesDisponibles(opciones, filtros.etapa);
   const torreOptions = torresDisponibles(opciones, filtros.etapa, filtros.frente);
 
+  const conteos = meta.conteos ?? {};
+  const hayBusqueda = Object.entries(filtros).some(([k, v]) => k !== 'verificado' && (Array.isArray(v) ? v.length > 0 : Boolean(v)));
+
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <div className={styles.headerText}>
-          <h1 className={styles.title}>Otrosíes</h1>
-          <span className={styles.subtitle}>Baía Kristal · Contrato de Fiducia · Solo lectura</span>
+    <div className={dashStyles.page}>
+      <div className={dashStyles.header}>
+        <div className={dashStyles.headerText}>
+          <h1 className={dashStyles.title}>Otrosíes</h1>
+          <p className={dashStyles.subtitle}>Negocios de Baía Kristal con el otrosí del contrato de fiducia firmado y adjunto en Zoho. Márcalo como verificado cuando lo compares con el plan de pagos del CRM.</p>
+          <SyncStatusBar
+            onTerminado={() => {
+              cargar();
+              listStagesOtrosi().then((res) => setStages(res.data)).catch(() => {});
+            }}
+          />
         </div>
-        <SyncStatusBar
-          onTerminado={() => {
-            cargar();
-            listStagesOtrosi().then((res) => setStages(res.data)).catch(() => {});
-          }}
-        />
       </div>
 
-      <div className={styles.toolbarCard}>
-      <div className={styles.filtrosGrid}>
-        <Field
-          className={styles.campoBusqueda}
-          label={
-            <span className={styles.labelConIcono}>
-              <Search size={13} />
-              Buscar
-              <InfoTooltip text="Escribe el nombre del negocio para filtrar la lista." />
-            </span>
-          }
-        >
-          {(p) => <TextInput {...p} value={filtros.search} onChange={(e) => actualizarFiltro('search', e.target.value)} placeholder="Nombre del negocio…" />}
-        </Field>
-        <Field
-          className={styles.campoFiltro}
-          label={
-            <span className={styles.labelConIcono}>
-              <ListFilter size={13} />
-              Etapa CRM
-              <InfoTooltip text="Filtra por el estado actual del negocio en Zoho (match exacto)." />
-            </span>
-          }
-        >
-          {(p) => (
-            <MultiSelect {...p} options={stages} value={filtros.stage} onChange={(v) => actualizarFiltro('stage', v)} placeholder="Todas las etapas" />
+      <section className={p.lista} aria-label="Otrosíes del contrato de fiducia">
+        <div className={p.listaCabeza}>
+          <div>
+            <h2 className={p.listaTitulo}>Otrosíes del contrato de fiducia</h2>
+            <p className={styles.ayuda}>Solo aparecen los negocios con el documento adjunto en Zoho. La verificación es una marca manual del equipo de cartera.</p>
+          </div>
+          <Tabs
+            ariaLabel="Verificación"
+            value={filtros.verificado}
+            onChange={(v) => actualizarFiltro('verificado', v)}
+            tabs={VERIFICADO_OPCIONES.map((o) => ({ key: o.value, label: o.label, badge: resultado ? Number(conteos[o.conteo] ?? 0).toLocaleString('es-CO') : null }))}
+          />
+        </div>
+        <div className={r.herramientas}>
+          <BuscadorLista value={filtros.search} onChange={(v) => actualizarFiltro('search', v)} placeholder="Nombre del negocio o referencia…" />
+          <FiltroCompacto etiqueta="Etapa CRM" activo={filtros.stage.length > 0}>
+            <MultiSelect options={stages} value={filtros.stage} onChange={(v) => actualizarFiltro('stage', v)} placeholder="Todas" />
+          </FiltroCompacto>
+          {opciones.etapasDisponibles.length > 0 && (
+            <FiltroCompacto etiqueta="Etapa" activo={filtros.etapa.length > 0}>
+              <MultiSelect options={opciones.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={filtros.etapa} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas" />
+            </FiltroCompacto>
           )}
-        </Field>
-        {opciones.etapasDisponibles.length > 0 && (
-          <Field
-            className={styles.campoFiltro}
-            label={
-              <span className={styles.labelConIcono}>
-                <Layers size={13} />
-                Etapa del inmueble
-                <InfoTooltip text="Filtra por la etapa del inmueble asociado al otrosí." />
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={opciones.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={filtros.etapa} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas las etapas" />
-            )}
-          </Field>
-        )}
-        {frenteOptions.length > 0 && (
-          <Field
-            className={styles.campoFiltro}
-            label={
-              <span className={styles.labelConIcono}>
-                <MapPin size={13} />
-                Frente
-                <InfoTooltip text="Filtra por el proyecto/desarrollo del inmueble asociado al otrosí. Si hay una etapa elegida, solo se muestran los frentes de esa etapa." />
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={frenteOptions} value={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos los frentes" />
-            )}
-          </Field>
-        )}
-        {filtros.frente.length > 0 && torreOptions.length > 0 && (
-          <Field
-            className={styles.campoFiltro}
-            label={
-              <span className={styles.labelConIcono}>
-                <Building size={13} />
-                Torre
-                <InfoTooltip text="Filtra por la torre del frente seleccionado." />
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas las torres" />
-            )}
-          </Field>
-        )}
-        <Field
-          className={styles.campoFiltro}
-          label={
-            <span className={styles.labelConIcono}>
-              <CheckCircle2 size={13} />
-              Verificado
-              <InfoTooltip text="¿Ya se comparó este otrosí contra el plan de pagos del CRM? (check manual, no viene de Zoho)." />
-            </span>
-          }
-        >
-          {(p) => (
-            <Select {...p} value={filtros.verificado} onChange={(e) => actualizarFiltro('verificado', e.target.value)}>
-              {VERIFICADO_OPCIONES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </Select>
+          {frenteOptions.length > 0 && (
+            <FiltroCompacto etiqueta="Frente" activo={filtros.frente.length > 0}>
+              <MultiSelect options={frenteOptions} value={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos" />
+            </FiltroCompacto>
           )}
-        </Field>
-      </div>
-      {hayFiltros && (
-        <button type="button" className={styles.limpiarFiltros} onClick={limpiarFiltros}><X size={13} /> Limpiar filtros</button>
-      )}
-      </div>
+          {filtros.frente.length > 0 && torreOptions.length > 0 && (
+            <FiltroCompacto etiqueta="Torre" activo={filtros.torre.length > 0}>
+              <MultiSelect options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas" />
+            </FiltroCompacto>
+          )}
+          {hayFiltros && <button type="button" className={r.limpiar} onClick={limpiarFiltros}>Limpiar filtros</button>}
+        </div>
 
-      {cargando ? (
-        <p className={styles.cargando}>Cargando…</p>
-      ) : (
-        <>
-          <div className={styles.card}>
-          <div className={styles.tableScroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th aria-sort={ariaSort(sort, 'dealName')}>
-                  <SortHeader label="Negocio" sortKey="dealName" sort={sort} onSort={toggleSort} />
-                </th>
-                <th aria-sort={ariaSort(sort, 'referenciaRecaudo')}>
-                  <SortHeader label="Ref. Recaudo" sortKey="referenciaRecaudo" sort={sort} onSort={toggleSort} />
-                </th>
-                <th aria-sort={ariaSort(sort, 'inmueble')}>
-                  <SortHeader label="Inmueble" sortKey="inmueble" sort={sort} onSort={toggleSort} />
-                </th>
-                <th aria-sort={ariaSort(sort, 'stage')}>
-                  <SortHeader label="Etapa CRM" sortKey="stage" sort={sort} onSort={toggleSort} />
-                </th>
-                <th aria-sort={ariaSort(sort, 'otroSiTieneArchivo')}>
-                  <SortHeader label="Documento" sortKey="otroSiTieneArchivo" sort={sort} onSort={toggleSort} />
-                </th>
-                <th aria-sort={ariaSort(sort, 'verificado')}>
-                  <SortHeader label="Verificación" sortKey="verificado" sort={sort} onSort={toggleSort} />
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedRows.length === 0 ? (
+        {error ? (
+          <ErrorCarga titulo="No se pudo cargar la lista de otrosíes." mensaje={error} onReintentar={cargar} />
+        ) : (
+          <div className={`${p.tableWrap} ${cargando ? styles.recargando : ''}`} data-lenis-prevent aria-busy={cargando}>
+            <table className={`${p.table} ${styles.table}`}>
+              <thead>
                 <tr>
-                  <td colSpan={6} className={styles.sinResultados}>No se encontraron registros</td>
+                  <th aria-sort={ariaSort(sort, 'dealName')}><SortHeader label="Negocio" sortKey="dealName" sort={sort} onSort={toggleSort} /></th>
+                  <th aria-sort={ariaSort(sort, 'referenciaRecaudo')}><SortHeader label="Ref. recaudo" sortKey="referenciaRecaudo" sort={sort} onSort={toggleSort} /></th>
+                  <th aria-sort={ariaSort(sort, 'inmueble')}><SortHeader label="Inmueble" sortKey="inmueble" sort={sort} onSort={toggleSort} /></th>
+                  <th aria-sort={ariaSort(sort, 'stage')}><SortHeader label="Etapa CRM" sortKey="stage" sort={sort} onSort={toggleSort} /></th>
+                  <th aria-sort={ariaSort(sort, 'otroSiTieneArchivo')}><SortHeader label="Documento" sortKey="otroSiTieneArchivo" sort={sort} onSort={toggleSort} /></th>
+                  <th aria-sort={ariaSort(sort, 'verificado')}><SortHeader label="Verificación" sortKey="verificado" sort={sort} onSort={toggleSort} /></th>
                 </tr>
-              ) : (
-                sortedRows.map((row) => (
-                  <tr key={row.id ?? row.dealName}>
-                    <td><CeldaComprador nombre={nombreNegocio(row.dealName)} /></td>
-                    <td>{row.referenciaRecaudo ? <span className={styles.refBadge}>{row.referenciaRecaudo}</span> : <span className={styles.muted}>—</span>}</td>
-                    <td><CeldaInmueble {...partirInmueble(row.inmueble?.label)} /></td>
-                    <td><StageBadge stage={row.stage} /></td>
-                    <td>
-                      {row.otroSiTieneArchivo === true ? (
-                        <a href={archivoOtrosieUrl(row.id)} target="_blank" rel="noopener noreferrer" className={styles.linkPdf}>
-                          <FileText size={14} /> Ver PDF
-                        </a>
-                      ) : (
-                        <span className={styles.muted}>—</span>
-                      )}
-                    </td>
-                    <td>
-                      <BotonVerificado row={row} guardando={guardandoId === row.id} onToggle={handleToggleVerificado} />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {cargando && !resultado ? (
+                  <FilaEstado columnas={6}><span className={styles.muted}>Cargando…</span></FilaEstado>
+                ) : sortedRows.length === 0 ? (
+                  <FilaEstado columnas={6}>
+                    {hayFiltros
+                      ? <VacioSinResultados titulo={hayBusqueda ? 'Ningún otrosí coincide con estos filtros' : 'No hay otrosíes en esta vista'} onLimpiar={limpiarFiltros} />
+                      : <VacioSinDatos titulo="Todavía no hay otrosíes" texto="Cuando un negocio tenga el otrosí adjunto en Zoho y se sincronice, aparecerá aquí." />}
+                  </FilaEstado>
+                ) : (
+                  sortedRows.map((row) => (
+                    <tr key={row.id ?? row.dealName}>
+                      <td data-movil="ancho"><CeldaComprador nombre={nombreNegocio(row.dealName)} /></td>
+                      <td>{row.referenciaRecaudo ? <span className={styles.refBadge}>{row.referenciaRecaudo}</span> : <span className={styles.muted}>—</span>}</td>
+                      <td><CeldaInmueble {...partirInmueble(row.inmueble?.label)} /></td>
+                      <td className={styles.etapaCrm}><StageBadge stage={row.stage} /></td>
+                      <td>
+                        {row.otroSiTieneArchivo === true ? (
+                          <a href={archivoOtrosieUrl(row.id)} target="_blank" rel="noopener noreferrer" className={styles.linkPdf}>
+                            <FileText size={16} /> Ver PDF
+                          </a>
+                        ) : (
+                          <span className={styles.muted}>—</span>
+                        )}
+                      </td>
+                      <td>
+                        <BotonVerificado row={row} guardando={guardandoId === row.id} onToggle={handleToggleVerificado} />
+                        {quienVerifico(row) && <span className={styles.quien}>{quienVerifico(row)}</span>}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
+        )}
 
-          {meta.pagination && (
-            <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={setPagina} />
-          )}
-          </div>
-        </>
-      )}
+        {meta.pagination && !error && (
+          <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={setPagina} sustantivo="negocios" singular="negocio" />
+        )}
+      </section>
     </div>
   );
 }

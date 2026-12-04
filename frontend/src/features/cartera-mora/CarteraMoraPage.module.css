@@ -1,442 +1,218 @@
-.iconoTitulo {
-  color: var(--color-danger-ink);
-  vertical-align: -2px;
-  margin-right: 4px;
-}
+/* Cartera en gestión (Baía Kristal y Oliv) y sus celdas (CarteraCeldas.jsx, que también usa Otrosíes). Rediseño 2026-12-03:
+   mockups CarteraMora, CarteraMoraOliv, MovilCartera y EstadosGeneral. La cabecera, la franja de cifras y la lista en tarjeta
+   vienen de Dashboard.module.css, Tablero.jsx y components/ui/Pagina.module.css. */
 
-.labelConIcono {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-
-/* ── Antigüedad de la mora (tarjetas por rango, click filtra la tabla) ──── */
-
+/* ---------- Antigüedad de la mora ---------- */
 .rangoGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-  gap: var(--space-sm);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
 }
 
 .rangoCard {
-  text-align: left;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
 }
 
 .rangoCard:hover {
-  background: var(--color-surface-sunken);
+  border-color: var(--color-border-strong);
 }
 
-.rangoCardActiva,
-.rangoCardActiva:hover {
-  background: var(--color-danger-surface);
-  border-color: var(--color-danger-ink);
+.rangoCardActiva {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent);
 }
 
 .rangoLabel {
-  font-size: var(--text-label-size);
-  color: var(--color-ink-muted);
+  color: var(--color-ink-secondary);
+  font-size: 0.8125rem;
 }
 
-.rangoCount {
-  font-size: var(--text-title-size);
+.rangoCuenta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.rangoNumero {
+  font-size: 1.375rem;
   font-weight: 700;
-  color: var(--color-ink);
   font-variant-numeric: tabular-nums;
+}
+
+.rangoUnidad {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
 }
 
 .rangoMonto {
-  font-size: var(--text-label-size);
   font-weight: 600;
-  color: var(--color-danger-ink);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Tabs de vista (Cuota Inicial / Saldo Contraentrega) ────────────────── */
-
-.vistaTabs {
-  display: flex;
-  gap: var(--space-sm);
-}
-
-.vistaTab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-ink-secondary);
-  font-size: var(--text-data-size);
-  font-weight: 500;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.vistaTabActiva {
-  background: var(--color-brand-deep);
-  border-color: var(--color-brand-deep);
-  color: var(--color-primary-ink-on);
-}
-
-.vistaBadge {
-  font-size: var(--text-label-size);
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: var(--radius-pill, 999px);
-  background: var(--color-danger-surface);
-  color: var(--color-danger-ink);
-}
-
-.vistaBadgeActiva {
-  background: rgba(255, 255, 255, 0.25);
-  color: var(--color-primary-ink-on);
-}
-
-/* ── Callout de Saldo Contraentrega vencido ─────────────────────────────── */
-
-.alertaContraentrega {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  background: var(--color-danger-surface);
-  border: 1px solid var(--color-danger-ink);
-  border-radius: var(--radius-md);
-  padding: var(--space-lg);
-  color: var(--color-ink);
-  font-size: var(--text-data-size);
-}
-
-.alertaIcono {
-  color: var(--color-danger-ink);
-  flex-shrink: 0;
-}
-
-.alertaNumero {
-  font-size: var(--text-title-size);
-  color: var(--color-danger-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── Trámite / Canje (pills) ─────────────────────────────────────────────── */
-
-.tramiteRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-}
-
-.tramiteLabel {
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  margin-right: var(--space-xs);
-}
-
-.tramitePill {
-  font-size: var(--text-data-size);
-  font-weight: 500;
-  padding: 5px var(--space-md);
-  border-radius: var(--radius-pill, 999px);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-ink-secondary);
-  cursor: pointer;
-}
-
-.tramitePillActiva {
-  background: var(--color-brand-deep);
-  border-color: var(--color-brand-deep);
-  color: var(--color-primary-ink-on);
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* ── Tabla ───────────────────────────────────────────────────────────────── */
-
-.filaCtxMenu {
-  /* clic abre el registro; el clic derecho abre el menú contextual */
-  cursor: pointer;
-}
-
-/* Columnas numericas de la tabla de detalle -- centradas (no a la derecha
-   como en `dashStyles.numCell`, que comparten Dashboard/Resumen): con
-   Etapa/Frente/Nomenclatura/Referencia/Comprador a la izquierda y los
-   numeros pegados al borde derecho, el ojo lee la fila como "partida" en dos
-   mitades con alineaciones opuestas. Centrado empareja la lectura vertical
-   de cada columna sin ese quiebre.
-
-   Selector duplicado (no una sola clase) a propósito: `dashStyles.table th,
-   dashStyles.table td { text-align: left; }` (Dashboard.module.css) tiene
-   especificidad (0,1,1) -- una clase + un selector de tipo `td` -- que le
-   gana a una sola clase como `.numCellCentro` (0,1,0), sin importar el
-   orden de los imports. Repetir la clase sube la especificidad a (0,2,0) y
-   gana de forma determinística. Bug real: esto dejaba `text-align: center`
-   completamente sin efecto en esta tabla -- los números quedaban
-   alineados a la izquierda pese a la clase. */
-.numCellCentro.numCellCentro {
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.truncar {
-  max-width: 220px;
+.rangoPista {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+/* Del ámbar claro (pocos días) al rojo oscuro (más de 90): --sev va de 0 a 4. */
+.rangoRelleno {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+}
+
+.sev0 { background: color-mix(in srgb, var(--color-warning-ink) 45%, white); }
+.sev1 { background: color-mix(in srgb, var(--color-warning-ink) 70%, white); }
+.sev2 { background: var(--color-warning-ink); }
+.sev3 { background: color-mix(in srgb, var(--color-danger-ink) 75%, white); }
+.sev4 { background: var(--color-danger-ink); }
+
+/* ---------- Lista ---------- */
+.notaPie {
+  margin-left: auto;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.tabla td {
+  height: 56px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.tabla th,
+.tabla td {
+  padding-left: 9px;
+  padding-right: 9px;
+}
+
+.fila {
+  cursor: pointer;
+}
+
+.fila:focus-visible td {
+  background: var(--color-surface);
+}
+
+.unidad {
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.sinResultados {
-  padding: var(--space-xl);
-  text-align: center;
-  color: var(--color-ink-muted);
+.unidad:hover {
+  text-decoration: underline;
+}
+
+.marca {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.der {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla th.der {
+  text-align: right;
+}
+
+.cuotasAtraso {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .tonoWarning {
   color: var(--color-warning-ink);
 }
 
-.tonoDanger {
-  color: var(--color-danger-ink);
-}
-
-/* ── Menu contextual (clic derecho sobre una fila) ──────────────────────── */
-
-.contextMenu {
-  position: fixed;
-  z-index: var(--z-modal);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-floating);
-  padding: var(--space-xs) 0;
-  min-width: 210px;
-}
-
-.contextMenuItem {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  width: 100%;
-  text-align: left;
-  padding: var(--space-sm) var(--space-md);
-  border: none;
-  background: none;
-  color: var(--color-ink);
-  font-size: var(--text-data-size);
-  cursor: pointer;
-}
-
-.contextMenuItem:hover:not(:disabled) {
-  background: var(--color-surface-sunken);
-}
-
-.contextMenuItem:disabled {
-  color: var(--color-ink-muted);
-  cursor: not-allowed;
-}
-
-.contextMenuSep {
-  height: 1px;
-  background: var(--color-border);
-  margin: var(--space-xs) 0;
-}
-
-.iconoTramite {
-  color: var(--color-warning-ink);
-}
-
-.iconoCanje {
-  color: var(--color-primary);
-}
-
-.checkActivo {
-  color: var(--color-success-ink);
-  margin-left: auto;
-}
-
-/* ── Rediseño al lenguaje del HRMS (2026-10-05) ──────────────────────────── */
-
-.bloque {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: 24px 28px;
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.bloqueTitulo {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-
-.bloqueSub {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
-}
-
-.rangoCard {
-  background: var(--color-surface);
-  border-color: transparent;
-}
-
-.detalle {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.toolbarCard {
-  composes: tarjeta from '../../components/ui/Filtros.module.css';
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.filtrosGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: var(--space-md);
-  align-items: end;
-}
-
-.campoBusqueda {
-  grid-column: span 2;
-  min-width: 0;
-}
-
-.campoFiltro {
-  min-width: 0;
-}
-
-.toolbarCard .tramiteRow {
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--color-border);
-}
-
-
-.card {
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.tableScroll {
-  overflow-x: auto;
-}
-
-/* Tablas de Cartera con el estilo de Negocios: sin saltos de línea dentro de las celdas. */
-.tablaNegocios td {
-  white-space: nowrap;
-}
-
-.tablaNegocios a {
-  color: var(--color-primary);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.tablaNegocios a:hover {
-  text-decoration: underline;
-}
-
-.alertaContraentrega {
-  border-radius: var(--radius-lg);
-}
-
-/* ── Rediseño fuerte: celdas con jerarquía, severidad visible ─────────────── */
-
+/* ---------- Celdas (CarteraCeldas.jsx) ---------- */
 .persona {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 10px;
   min-width: 0;
 }
 
 .avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--color-info-surface);
   color: var(--color-primary);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .personaTexto {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.personaNombre {
+.personaNombre,
+.inmueblePrincipal,
+.dobleArriba {
   margin: 0;
-  max-width: 190px;
+  color: var(--color-ink);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  color: var(--color-ink);
+}
+
+.personaNombre {
+  max-width: 210px;
+  font-weight: 500;
 }
 
 .personaSub {
   margin: 0;
-  font-size: var(--text-label-size);
   color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .inmueble {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.inmueblePrincipal {
-  margin: 0;
-  font-weight: 600;
-  white-space: nowrap;
+.muted {
+  color: var(--color-ink-muted);
 }
 
 .chipDias {
   display: inline-block;
-  min-width: 52px;
-  padding: 3px 10px;
+  min-width: 44px;
+  padding: 2px 8px;
   border-radius: var(--radius-full);
-  font-size: var(--text-label-size);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 600;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .sevBaja {
@@ -455,7 +231,7 @@
 }
 
 .valorVencido {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-danger-ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -464,19 +240,19 @@
 .barraMora {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  min-width: 120px;
+  gap: 8px;
+  min-width: 90px;
 }
 
 .barraMoraValor {
-  width: 44px;
+  min-width: 42px;
+  text-align: right;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--color-ink-secondary);
 }
 
 .barraMoraPista {
   flex: 1;
+  max-width: 36px;
   height: 6px;
   border-radius: var(--radius-full);
   background: var(--color-surface-sunken);
@@ -490,194 +266,269 @@
   background: var(--color-danger-ink);
 }
 
-.muted {
-  color: var(--color-ink-muted);
-}
-
-/* Antigüedad: cada rango se tiñe de menos a más grave y muestra su peso relativo */
-.rangoCard {
-  position: relative;
-  --tinte: color-mix(in srgb, var(--color-warning-ink) calc(100% - var(--sev, 0) * 1%), var(--color-danger-ink));
-  border-top: 3px solid var(--tinte);
-  background: var(--color-surface);
-}
-
-.rangoCount {
-  font-size: 1.5rem;
-}
-
-.rangoMonto {
-  color: var(--tinte);
-}
-
-.rangoPista {
-  display: block;
-  margin-top: var(--space-sm);
-  height: 4px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
-  overflow: hidden;
-}
-
-.rangoRelleno {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-full);
-  background: var(--tinte);
-}
-
-.filaCtxMenu:hover td {
-  background: var(--color-surface);
-}
-
-/* Ajuste de ancho: que las 7 columnas quepan sin scroll horizontal a 1440px */
-.card th,
-.card td {
-  padding-left: 12px;
-  padding-right: 12px;
-}
-
-.personaNombre {
-  max-width: 190px;
-}
-
-.barraMora {
-  min-width: 96px;
-}
-
-.barraMoraValor {
-  width: 40px;
-}
-
-.inmueble .personaSub {
-  max-width: 170px;
-}
-
-.card .personaNombre {
-  max-width: 150px;
-}
-
-.card .barraMoraValor {
-  width: 52px;
-  flex-shrink: 0;
-}
-
-.referencia {
-  font-family: var(--font-mono);
-  font-size: var(--text-label-size);
-  color: var(--color-ink-secondary);
-  white-space: nowrap;
-}
-
-/* Con la columna Referencia son 8 columnas: celdas más compactas para no scrollear */
-.card th,
-.card td {
-  padding-left: 8px;
-  padding-right: 8px;
-}
-
-.card .avatar {
-  width: 30px;
-  height: 30px;
-}
-
-.card .personaNombre {
-  max-width: 140px;
-}
-
-.card .barraMora {
-  min-width: 70px;
-}
-
-.card .barraMoraValor {
-  width: 48px;
-}
-
-.card .inmueble .personaSub {
-  max-width: 150px;
-}
-
-.card .personaNombre {
-  max-width: 120px;
-}
-.card .inmueble .personaSub {
-  max-width: 130px;
-}
-
-.card .personaNombre {
-  max-width: 170px;
-  white-space: normal;
-  line-height: 1.25;
-}
-.card .inmueble .personaSub {
-  max-width: 150px;
-  white-space: normal;
-}
-.card .referencia {
-  letter-spacing: -0.02em;
-}
-
-.card .personaNombre {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.dobleArriba {
-  margin: 0;
-  font-weight: 500;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-
-/* % en mora: número arriba, barra debajo */
-.card .barraMora {
+/* ---------- "Todo al día" (sin mora con los filtros actuales) ---------- */
+.alDia {
+  display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  min-width: 84px;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 24px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
-.card .barraMoraValor {
-  width: auto;
+.alDiaIcono {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--color-success-surface);
+  color: var(--color-success-ink);
+}
+
+.alDiaTitulo {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.alDiaTexto {
+  margin: 0;
+  max-width: 420px;
+  color: var(--color-ink-secondary);
+}
+
+.alDiaCifras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(90px, 1fr));
+  margin: 6px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
   text-align: left;
 }
 
-.card .barraMoraPista {
-  flex: none;
-  width: 100%;
+.alDiaCifras > div {
+  padding: 10px 12px;
 }
 
-.limpiarFiltros {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: transparent;
+.alDiaCifras > div + div {
+  border-left: 1px solid var(--color-border);
+}
+
+.alDiaCifras dt {
   color: var(--color-ink-secondary);
+  font-size: 0.8125rem;
+}
+
+.alDiaCifras dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-success-ink);
+}
+
+/* ---------- Menú contextual (clic derecho) ---------- */
+.contextMenu {
+  position: fixed;
+  z-index: var(--z-modal);
+  min-width: 210px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-floating);
+}
+
+.contextMenuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   font: inherit;
-  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  text-align: left;
   cursor: pointer;
 }
 
-.limpiarFiltros:hover {
+.contextMenuItem:hover:not(:disabled) {
   background: var(--color-surface-sunken);
-  color: var(--color-ink);
-  text-decoration: none;
 }
 
-/* Sin inmuebles con Saldo Contraentrega vencido: aviso en verde en vez de "0 inmuebles ... $0" en rojo */
-.alertaOk {
-  background: var(--color-success-surface);
-  border-color: var(--color-success-ink);
+.contextMenuItem:disabled {
+  color: var(--color-ink-muted);
+  cursor: not-allowed;
 }
 
-.alertaOkIcono {
+.contextMenuSep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--color-border);
+}
+
+.iconoTramite {
+  color: var(--color-primary);
+}
+
+.iconoCanje {
+  color: var(--color-ink-secondary);
+}
+
+.checkActivo {
+  margin-left: auto;
   color: var(--color-success-ink);
-  flex-shrink: 0;
+}
+
+/* ---------- Celular: cada negocio es una tarjeta ---------- */
+@media (max-width: 720px) {
+  .tabla thead {
+    display: none;
+  }
+
+  .tabla,
+  .tabla tbody {
+    display: block;
+    min-width: 0 !important;
+  }
+
+  .tabla tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 12px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .tabla tbody td {
+    height: auto;
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .tabla td[data-movil='oculto'] {
+    display: none;
+  }
+
+  .tabla td[data-movil='ancho'] {
+    grid-column: 1 / -1;
+  }
+
+  .tabla td[data-etiqueta]::before {
+    content: attr(data-etiqueta);
+    display: block;
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+  }
+
+  .tabla td[data-etiqueta] {
+    padding-top: 10px !important;
+    border-top: 1px solid var(--color-border);
+    text-align: left;
+  }
+
+  .personaNombre {
+    max-width: none;
+  }
+
+  .alDiaCifras {
+    grid-template-columns: 1fr;
+  }
+
+  .alDiaCifras > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.botonSecundario {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.botonSecundario:hover {
+  background: var(--color-surface);
+}
+
+/* Mientras llega la página nueva, la tabla anterior queda atenuada. */
+.recargando {
+  opacity: 0.55;
+  transition: opacity var(--duration-standard) var(--ease-standard);
+}
+
+.tonoExito {
+  color: var(--color-success-ink);
+  font-weight: 600;
+}
+
+.der .inmueble {
+  align-items: flex-end;
+}
+
+.ayudaLista {
+  margin: 2px 0 0;
+  max-width: 720px;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+/* Celular: los rangos de antigüedad como filas compactas (mockup MovilCartera). */
+@media (max-width: 720px) {
+  .rangoGrid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .rangoCard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 10px 0;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+  }
+
+  .rangoCard:first-child {
+    border-top: 0;
+  }
+
+  .rangoLabel {
+    color: var(--color-ink);
+    font-size: 0.875rem;
+  }
+
+  .rangoCuenta {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .rangoNumero {
+    font-size: 0.875rem;
+  }
+
+  .rangoMonto {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 0.8125rem;
+    color: var(--color-ink-secondary);
+  }
+
+  .rangoPista {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+  }
 }

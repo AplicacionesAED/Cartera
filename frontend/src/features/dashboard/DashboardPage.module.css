@@ -413,3 +413,210 @@
   color: var(--color-ink);
   text-decoration: none;
 }
+
+/* ── Rediseño 2026-12-03 (mockups Dashboard, DashboardOliv y MovilDashboard) ── */
+.page {
+  gap: 20px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.megaTable th,
+.megaTable td {
+  padding: 0 12px;
+  font-size: 0.875rem;
+}
+
+.megaTable tbody td {
+  height: 56px;
+}
+
+.thFija {
+  height: 44px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-ink-secondary);
+  border-top: 1px solid var(--color-border);
+}
+
+.thFija.numCell .thFijaContenido {
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.thMesGrupo {
+  height: 40px;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-ink-secondary);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.thMes {
+  height: 44px;
+  text-align: right;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-ink-secondary);
+  background: var(--color-surface);
+}
+
+.thMesImpar,
+.celdaMesImpar {
+  background: var(--color-surface);
+}
+
+.thMesGrupo.thMesImpar {
+  background: var(--color-surface-sunken);
+}
+
+.bordeMes {
+  border-left: 1px solid var(--color-border);
+}
+
+.bordeDerFuerte {
+  border-right: 1px solid var(--color-border);
+}
+
+.thVacia {
+  background: #fff;
+  border-top: 1px solid var(--color-border);
+}
+
+.filaTotal td {
+  height: 52px;
+  font-weight: 600;
+  border-top: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.totalLabel {
+  padding-left: 22px !important;
+  color: var(--color-ink);
+}
+
+.celdaInmueble {
+  padding-left: 22px !important;
+}
+
+.unidad {
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.unidad:hover {
+  text-decoration: underline;
+}
+
+.sub {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subDer {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+  text-align: right;
+}
+
+.vacio {
+  color: var(--color-ink-muted);
+}
+
+.tono-success,
+.tono-warning,
+.tono-danger {
+  font-weight: 600;
+}
+
+/* Tarjeta del gráfico y de la tabla (título, ayuda y a la derecha la leyenda o una nota). */
+.notaCabeza {
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.grafico {
+  padding: 0 14px 10px;
+}
+
+.campoPeriodo {
+  min-width: 250px;
+}
+
+/* El campo de mes (CampoMes) dentro del selector compacto pierde su caja. */
+.campoPeriodo > :last-child > *,
+.campoPeriodo input,
+.campoPeriodo button {
+  min-height: 38px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Lista de tarjetas del celular (la tabla se esconde). */
+.listaMovil {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .page .card .tableScroll {
+    display: none;
+  }
+
+  .listaMovil {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 16px 16px;
+  }
+
+  .tarjetaMovil {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .tarjetaMovilCabeza {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .tarjetaMovilCifras {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .tarjetaMovilCifras dt {
+    font-size: 0.75rem;
+    color: var(--color-ink-muted);
+  }
+
+  .tarjetaMovilCifras dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}

@@ -691,10 +691,22 @@ async function obtenerCarteraMora({ search, etapa, frente, torre, rango, vista, 
         esperadoAFecha: f.esperadoAFechaInicial,
       }));
 
-  if (search) {
-    const s = search.toLowerCase();
-    filas = filas.filter((f) => f.nomenclatura?.toLowerCase().includes(s) || f.comprador?.toLowerCase().includes(s) || f.referencia?.toLowerCase().includes(s) || `${f.frente ?? ''} ${f.torre ?? ''}`.toLowerCase().includes(s));
-  }
+  const s = search ? search.toLowerCase() : null;
+  const coincideBusqueda = (f) => !s || f.nomenclatura?.toLowerCase().includes(s) || f.comprador?.toLowerCase().includes(s) || f.referencia?.toLowerCase().includes(s) || `${f.frente ?? ''} ${f.torre ?? ''}`.toLowerCase().includes(s);
+  if (search) filas = filas.filter(coincideBusqueda);
+
+  // Contadores de los segmentos de trámite (Todos / En trámite / No en trámite / Canjes): misma vista, búsqueda y
+  // cascada que la tabla, sin el filtro de trámite ni el de rango. Solo lectura.
+  const enVista = (f) => (vista === 'contraentrega' ? f.saldoContraentregaVencido : f.cuotasEnMoraInicial > 0);
+  const baseTramite = filtrarCascadaEnMemoria(filasCache.filter((f) => enVista(f) && coincideBusqueda(f)), { etapa, frente, torre });
+  const sinCanje = baseTramite.filter((f) => !f.esCanje);
+  const conteosTramite = {
+    todos: sinCanje.length,
+    enTramite: sinCanje.filter((f) => f.enTramite).length,
+    noEnTramite: sinCanje.filter((f) => !f.enTramite).length,
+    canje: baseTramite.length - sinCanje.length,
+  };
+
   if (tramite === 'en_tramite') filas = filas.filter((f) => f.enTramite);
   else if (tramite === 'no_en_tramite') filas = filas.filter((f) => !f.enTramite);
   filas = filtrarCascadaEnMemoria(filas, { etapa, frente, torre });
@@ -738,6 +750,7 @@ async function obtenerCarteraMora({ search, etapa, frente, torre, rango, vista, 
     data,
     resumen: { negociosEnMora: total, totalCuotasEnMora, totalMontoEnMora, totalEsperadoAFecha, pctMoraPortafolio },
     conteos,
+    conteosTramite,
     porRangoMora,
     pagination: { total, page: pageNum, limit: limitNum, totalPages: Math.ceil(total / limitNum) },
     etapasDisponibles: [...valores.porEtapa.keys()].sort(compararEtapas),

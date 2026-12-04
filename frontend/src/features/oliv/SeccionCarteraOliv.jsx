@@ -1,18 +1,18 @@
 // Informe de ventas de Oliv (todos los negocios con oportunidad) dentro del Resumen, bajo el Consolidado: las mismas
 // datos y el mismo cálculo que la pantalla Cartera en Gestión (GET /oliv/resumen/cartera-mora), filtrada por la Torre y
-// el Estado del inmueble de la barra del Resumen, en una tabla con el estilo de Negocios. Clic en una fila abre el negocio.
+// el Estado del inmueble de la barra del Resumen, en una lista en tarjeta de la familia. Clic en una fila abre el negocio.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { Button } from '../../components/ui/Button.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
-import { InfoTooltip } from '../../components/ui/InfoTooltip.jsx';
+import { ErrorCarga, FilaEstado, VacioSinResultados } from '../../components/estados/index.js';
 import { getCarteraMoraOliv } from '../../api/olivResumen.js';
 import { descargarCarteraOliv } from './exportarCarteraOliv.js';
 import { EncabezadoInformeVentasOliv, FilaInformeVentasOliv, COLUMNAS_INFORME_VENTAS_OLIV } from './TablaInformeVentasOliv.jsx';
 import dashStyles from '../dashboard/Dashboard.module.css';
-import tablaStyles from '../negocios/NegociosPage.module.css';
-import styles from '../resumen/ResumenPage.module.css';
+import p from '../../components/ui/Pagina.module.css';
+import styles from '../cartera-mora/CarteraMoraPage.module.css';
 
 const LIMIT = 50;
 
@@ -92,46 +92,43 @@ export function SeccionCarteraOliv({ torre, estadoInmueble }) {
   const paginacion = resultado?.pagination;
 
   return (
-    <div className={styles.consolidadoCard}>
-      <div className={styles.consolidadoCabecera}>
+    <section className={p.lista} aria-label="Informe de ventas">
+      <div className={p.listaCabeza}>
         <div>
-          <h2 className={styles.consolidadoTitulo}>
-            Informe de ventas
-            <InfoTooltip text="Todos los negocios de Oliv con oportunidad, con los datos del comprador y los valores del negocio. Las columnas de mora cuentan solo las cuotas atrasadas de la Cuota Inicial (no incluye el saldo final). Se calcula en vivo contra los movimientos reales de la fiducia." />
-          </h2>
-          <p className={styles.consolidadoSubtitulo}>
-            {paginacion ? `${paginacion.total.toLocaleString('es-CO')} negocios.` : ''}
-            Filtrada por Torre y Estado del inmueble de la barra de arriba. Pasa el cursor sobre los encabezados para ver de dónde sale cada columna.
+          <h2 className={p.listaTitulo}>Informe de ventas</h2>
+          <p className={styles.ayudaLista}>
+            Todos los negocios de Oliv con oportunidad, con los datos del comprador y los valores del negocio. Filtrado por torre y estado del inmueble de la barra de arriba.
           </p>
         </div>
         <Button variant="secondary" onClick={exportar} disabled={exportando || cargando || !paginacion || paginacion.total === 0}>
-          <Download size={14} /> {exportando ? 'Exportando…' : 'Exportar a Excel'}
+          <Download size={16} /> {exportando ? 'Exportando…' : 'Exportar a Excel'}
         </Button>
       </div>
 
-      {error && <div className={dashStyles.formError}>{error}</div>}
       {resultado && resultado.cotizacionesDisponibles === false && <div className={dashStyles.formError}>No se pudo leer el plan de pagos de las cotizaciones (Centro de Aplicaciones Comerciales). Sin ese plan no se calcula la mora y esta tabla sale con la mora en cero. Revisa que esa aplicación esté en línea y vuelve a cargar.</div>}
-      {cargando && !resultado ? (
-        <p className={dashStyles.loadingState}>Cargando…</p>
+      {error ? (
+        <ErrorCarga titulo="No se pudo cargar el informe de ventas." mensaje={error} onReintentar={() => setSort((s) => ({ ...s }))} />
       ) : (
         <>
-          <div className={tablaStyles.tableWrap}>
-            <table className={tablaStyles.table}>
+          <div className={`${p.tableWrap} ${cargando ? styles.recargando : ''}`} data-lenis-prevent aria-busy={cargando}>
+            <table className={p.table} style={{ minWidth: 1900 }}>
               <thead>
                 <EncabezadoInformeVentasOliv sort={sort} onSort={toggleSort} />
               </thead>
               <tbody>
-                {filas.length === 0 ? (
-                  <tr><td colSpan={COLUMNAS_INFORME_VENTAS_OLIV} className={tablaStyles.mensaje}>Sin resultados.</td></tr>
+                {cargando && !resultado ? (
+                  <FilaEstado columnas={COLUMNAS_INFORME_VENTAS_OLIV}><span className={styles.muted}>Cargando…</span></FilaEstado>
+                ) : filas.length === 0 ? (
+                  <FilaEstado columnas={COLUMNAS_INFORME_VENTAS_OLIV}><VacioSinResultados titulo="Ningún negocio coincide con estos filtros" /></FilaEstado>
                 ) : (
                   filas.map((f) => <FilaInformeVentasOliv key={f.id} f={f} onClick={(e) => abrirFila(e, f)} />)
                 )}
               </tbody>
             </table>
           </div>
-          {paginacion && <Pagination page={pagina} pageSize={paginacion.limit} total={paginacion.total} onPageChange={setPagina} />}
+          {paginacion && <Pagination page={pagina} pageSize={paginacion.limit} total={paginacion.total} onPageChange={setPagina} sustantivo="negocios" singular="negocio" />}
         </>
       )}
-    </div>
+    </section>
   );
 }

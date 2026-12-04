@@ -1,147 +1,150 @@
-/* Inicio: encabezado, KPIs (StatTile de dashboard), panel de alertas y accesos rapidos. */
-
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-  width: 100%;
-}
+/* Inicio (rediseño 2026-12-03, mockups Main y MovilInicio). La cabecera y la franja de cifras vienen de
+   dashboard/Dashboard.module.css y dashboard/Tablero.jsx. */
 
 .headerLado {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-md);
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .chipSync {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-success-surface);
-  color: var(--color-success-ink);
-  font-size: var(--text-label-size);
-  font-weight: 600;
+  background: #fff;
+  color: var(--color-ink-secondary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .sinSync {
-  background: var(--color-warning-surface);
   color: var(--color-warning-ink);
 }
 
 .errorSync {
+  border-color: color-mix(in srgb, var(--color-danger-ink) 25%, white);
   background: var(--color-danger-surface);
   color: var(--color-danger-ink);
 }
 
-/* Alertas + accesos rapidos lado a lado en pantalla ancha */
+.fecha {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
 .cuerpo {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: var(--space-md);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
-@media (max-width: 1100px) {
-  .cuerpo {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.panel,
-.accesos {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: 22px 24px;
+/* ---------- Requiere atención ---------- */
+.panel {
+  min-width: 0;
+  overflow: hidden;
   background: #fff;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
-.panelHeader {
+.panelCabeza {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 10px;
+  padding: 16px 22px;
 }
 
 .panelTitulo {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
+  font-size: 1rem;
   font-weight: 600;
   color: var(--color-ink);
 }
 
+.panelNota {
+  margin-left: auto;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
 .contador {
-  padding: 2px 10px;
+  padding: 1px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-size: var(--text-label-size);
-  font-weight: 700;
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.contadorCritico {
+  background: var(--color-danger-surface);
+  color: var(--color-danger-ink);
 }
 
 .listaAlertas {
-  display: flex;
-  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.listaAlertas li + li {
-  border-top: 1px solid var(--color-border);
-}
-
 .alerta {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: 14px 8px;
-  margin: 0 -8px;
-  border-radius: var(--radius-md);
+  gap: 14px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--color-border);
   color: inherit;
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
-.alerta:hover {
-  background: var(--color-surface-sunken);
+a.alerta:hover {
+  background: var(--color-surface);
 }
 
 .alertaIcono {
   display: grid;
   place-items: center;
-  flex: 0 0 36px;
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
-  border-radius: var(--radius-md);
+  border-radius: 10px;
+}
+
+.alertaIcono.sev_danger {
+  background: var(--color-danger-surface);
+}
+
+.alertaIcono.sev_warning {
+  background: var(--color-warning-surface);
+}
+
+.alertaIcono.sev_info {
+  background: var(--color-info-surface);
 }
 
 .sev_danger {
-  background: var(--color-danger-surface);
   color: var(--color-danger-ink);
 }
 
 .sev_warning {
-  background: var(--color-warning-surface);
   color: var(--color-warning-ink);
 }
 
 .sev_info {
-  background: var(--color-info-surface);
   color: var(--color-primary);
 }
 
 .alertaTexto {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 2px;
+  flex: 1;
   min-width: 0;
 }
 
@@ -151,360 +154,231 @@
 }
 
 .alertaDetalle {
-  font-size: var(--text-label-size);
   color: var(--color-ink-muted);
+  font-size: 0.8125rem;
 }
 
 .alertaCifras {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
-  flex-shrink: 0;
+  gap: 2px;
+  white-space: nowrap;
 }
 
 .alertaCuenta {
-  min-width: 36px;
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
-  text-align: center;
-  font-size: var(--text-label-size);
+  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .alertaMonto {
-  font-size: var(--text-label-size);
-  font-weight: 600;
   color: var(--color-ink-secondary);
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .alertaChevron {
   flex-shrink: 0;
-  color: var(--color-ink-muted);
+  color: var(--color-border-strong);
 }
 
 .alDia {
   display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-sm) 0;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 22px 20px;
+  border-top: 1px solid var(--color-border);
 }
 
 .alDiaIcono {
   display: grid;
   place-items: center;
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: var(--color-success-surface);
   color: var(--color-success-ink);
-}
-
-.alDiaCuerpo {
-  flex: 1;
-  min-width: 0;
 }
 
 .alDiaTitulo {
   margin: 0;
   font-weight: 600;
-  color: var(--color-ink);
 }
 
 .alDiaTexto {
   margin: 2px 0 0;
   color: var(--color-ink-muted);
-  font-size: var(--text-data-size);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Accesos rápidos ---------- */
+.accesos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 22px 22px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.accesosAyuda {
+  margin: 2px 0 0;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
 }
 
 .accesosGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
-  margin-top: var(--space-xs);
+  gap: 10px;
 }
 
 .acceso {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-  padding: 14px 4px;
+  gap: 10px;
+  padding: 14px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  text-align: center;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
   text-decoration: none;
-  font-weight: 600;
-  transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
 }
 
 .acceso:hover {
   border-color: var(--color-border-strong);
-  background: var(--color-surface-sunken);
+  background: var(--color-surface);
 }
 
 .accesoIcono {
   display: grid;
   place-items: center;
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: var(--color-info-surface);
   color: var(--color-primary);
 }
 
-.accesoLabel {
+.accesoTexto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  max-width: 100%;
-  font-size: 0.8125rem;
-  line-height: 1.25;
-  overflow-wrap: normal;
 }
 
-/* Esqueleto mientras carga (la primera consulta construye el cache de cartera) */
+.accesoLabel {
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.accesoSub {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Carga ---------- */
 .esqueleto {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: 20px;
 }
 
-.esqueletoFila {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: var(--space-md);
-}
-
-.esqueletoKpi,
+.esqueletoFranja,
 .esqueletoPanel {
   display: block;
   border-radius: var(--radius-lg);
-  background: linear-gradient(90deg, var(--color-surface-sunken) 0%, var(--color-surface) 50%, var(--color-surface-sunken) 100%);
+  background: linear-gradient(90deg, var(--color-surface-sunken), var(--color-surface-hover), var(--color-surface-sunken));
   background-size: 200% 100%;
   animation: brillo 1.4s ease-in-out infinite;
 }
 
-.esqueletoKpi {
-  height: 140px;
+.esqueletoFranja {
+  height: 126px;
 }
 
 .esqueletoPanel {
-  height: 280px;
+  height: 380px;
 }
 
 @keyframes brillo {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .esqueletoKpi,
+  .esqueletoFranja,
   .esqueletoPanel {
     animation: none;
   }
 }
 
-/* Alerta sin enlace (no hay a dónde ir con este rol): sin hover de enlace */
-div.alerta:hover {
-  background: transparent;
-}
-
-/* ---------- Encabezado oscuro con las cifras (rediseno 2026-11-18) ---------- */
-.hero {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-  padding: var(--space-xl) var(--space-xl) var(--space-lg);
-  background: var(--color-brand-deep);
-  color: var(--color-primary-ink-on);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-/* Firma de marca: el degradado AED como una linea fina al pie del encabezado. */
-.hero::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 3px;
-  background: var(--gradient-aed);
-}
-
-.heroTop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-
-.heroTexto {
-  min-width: 0;
-}
-
-.heroTitulo {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-display-size);
-  font-weight: var(--text-display-weight);
-  letter-spacing: var(--text-display-tracking);
-  color: var(--color-primary-ink-on);
-}
-
-.heroFrase {
-  margin: 6px 0 0;
-  font-size: var(--text-headline-size);
-  font-weight: 500;
-  line-height: var(--text-headline-line);
-  color: #fff;
-  text-wrap: balance;
-}
-
-.heroFecha {
-  margin: 6px 0 0;
-  font-size: var(--text-data-size);
-  color: color-mix(in srgb, #fff 72%, var(--color-brand-deep));
-}
-
-.heroFecha::first-letter {
-  text-transform: uppercase;
-}
-
-.heroToggle {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid color-mix(in srgb, #fff 22%, transparent);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, #fff 8%, transparent);
-}
-
-.heroToggleBtn {
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: color-mix(in srgb, #fff 85%, var(--color-brand-deep));
-  font-size: var(--text-data-size);
-  font-weight: 600;
-  padding: 8px 16px;
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-.heroToggleBtn:hover {
-  background: color-mix(in srgb, #fff 14%, transparent);
-  color: #fff;
-}
-
-.heroToggleBtnActivo,
-.heroToggleBtnActivo:hover {
-  background: #fff;
-  color: var(--color-brand-deep);
-}
-
-.heroToggleBtn:focus-visible,
-.cifra:focus-visible {
-  outline: 2px solid var(--color-accent-vibrant);
-  outline-offset: 2px;
-}
-
-.cifras {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  margin: 0;
-  padding-top: var(--space-md);
-  border-top: 1px solid color-mix(in srgb, #fff 16%, transparent);
-  container-type: inline-size; /* el tamaño de las cifras se ajusta al ancho disponible */
-}
-
-.cifra {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 0 var(--space-md);
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--radius-sm);
-}
-
-.cifra:first-child {
-  padding-left: 0;
-}
-
-.cifra + .cifra {
-  border-left: 1px solid color-mix(in srgb, #fff 14%, transparent);
-}
-
-a.cifra:hover .cifraLabel {
-  color: #fff;
-  text-decoration: underline;
-}
-
-.cifraValor {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1rem, 2.1cqi, 1.9rem);
-  font-weight: 600;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-  color: #fff;
-}
-
-.cifraCero {
-  color: color-mix(in srgb, #fff 45%, var(--color-brand-deep));
-}
-
-.cifraAlerta {
-  color: #ffd27a;
-}
-
-.cifraLabel {
-  font-size: var(--text-data-size);
-  font-weight: 500;
-  color: color-mix(in srgb, #fff 85%, var(--color-brand-deep));
-}
-
-.cifraSub {
-  font-size: var(--text-label-size);
-  color: color-mix(in srgb, #fff 68%, var(--color-brand-deep));
+@media (max-width: 1100px) {
+  .cuerpo {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {
-  .hero {
-    padding: var(--space-lg) var(--space-md) var(--space-md);
+  .panelNota {
+    display: none;
   }
 
-  .cifras {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--space-md);
+  .panelCabeza,
+  .alerta {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
-  .cifra {
+  /* Celular: el texto de la alerta ocupa el ancho y las cifras pasan debajo. */
+  .alerta {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 16px;
+    align-items: start;
+    column-gap: 12px;
+  }
+
+  .alertaCifras {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .alertaChevron {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .accesos {
     padding: 0;
-    border-left: none !important;
+    border: 0;
+    background: transparent;
   }
 
-  .cifraValor {
-    font-size: clamp(1rem, 4.5cqi, 1.9rem);
+  .accesosAyuda {
+    display: none;
   }
-}
 
-/* Estado de la sincronizacion dentro del encabezado oscuro */
-.hero .chipSync {
-  background: color-mix(in srgb, #fff 12%, transparent);
-  color: #fff;
-}
+  .acceso {
+    align-items: center;
+    text-align: center;
+    padding: 14px 8px;
+  }
 
-.hero .sinSync,
-.hero .errorSync {
-  background: color-mix(in srgb, #ffd27a 18%, transparent);
-  color: #ffd27a;
+  .accesoSub {
+    display: none;
+  }
+
+  .accesoLabel {
+    font-size: 0.8125rem;
+    overflow-wrap: normal;
+  }
 }

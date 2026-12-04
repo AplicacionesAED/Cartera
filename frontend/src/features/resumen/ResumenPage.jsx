@@ -22,8 +22,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { exportarConsolidadoPdf } from './consolidadoPdf.js';
 import { exportarConsolidadoExcel } from './consolidadoExcel.js';
 import { deltaTexto, deltaPctTexto } from './comparacion.js';
-import { Maximize2, Minimize2, Layers, MapPin, Building, X, Download } from 'lucide-react';
-import { Field } from '../../components/ui/Field.jsx';
+import { Maximize2, Minimize2, Download } from 'lucide-react';
 import { CampoMes } from '../../components/ui/CampoMes.jsx';
 import { etiquetaMesLarga } from '../../components/ui/SelectorMes.jsx';
 import { SelectorAnio } from '../../components/ui/SelectorAnio.jsx';
@@ -39,7 +38,9 @@ import { getMesesResumen, getResumenEtapas, getDesgloseConsolidado, getDashboard
 import { etiquetaEtapa, compararEtapas } from '../../utils/etapas.js';
 import { EsperadoRecaudadoChart, fmtDia, fmtMes } from '../dashboard/charts/EsperadoRecaudadoChart.jsx';
 import { KpiMatriz } from './KpiMatriz.jsx';
-import { FiltrosActivos } from './FiltrosActivos.jsx';
+import { FiltroCompacto } from '../dashboard/Tablero.jsx';
+import t from '../dashboard/Tablero.module.css';
+import r from '../../components/ui/Registro.module.css';
 import dashStyles from '../dashboard/Dashboard.module.css';
 import styles from './ResumenPage.module.css';
 
@@ -509,56 +510,40 @@ export function ResumenPage() {
     <div className={dashStyles.page}>
       <div className={dashStyles.header}>
         <div className={dashStyles.headerText}>
-          <h1 className={dashStyles.title}>Resumen Gerencial</h1>
-          <p className={dashStyles.subtitle}>Cartera de cobranza.</p>
+          <h1 className={dashStyles.title}>Resumen gerencial</h1>
+          <p className={dashStyles.subtitle}>Cuánto se ha vendido, cuánto se ha recaudado y cuánto falta en Baía Kristal, con el consolidado mensual que arma Gerencia y la tendencia del recaudo.</p>
         </div>
       </div>
 
       {error && <div className={dashStyles.formError}>{error}</div>}
 
       {/* Filtros globales de ubicación -- afectan KPIs y tendencia */}
-      <div className={styles.toolbarCard}>
-      <div className={styles.toolbarFila}>
-        {etapasDisponibles.length > 0 && (
-          <Field className={dashStyles.fieldSm} label={<span className={styles.labelConIcono}><Layers size={13} />Etapa</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={etapaFilter} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas las etapas" />
-            )}
-          </Field>
-        )}
-        {frentesDisponibles.length > 0 && (
-          <Field className={dashStyles.fieldSm} label={<span className={styles.labelConIcono}><MapPin size={13} />Frente</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={frenteOptions} value={frenteFilter} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos los frentes" />
-            )}
-          </Field>
-        )}
-        {frenteFilter.length > 0 && torreOptions.length > 0 && (
-          <Field className={dashStyles.fieldSm} label={<span className={styles.labelConIcono}><Building size={13} />Torre</span>}>
-            {(p) => (
-              <MultiSelect {...p} options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={torreFilter} onChange={(v) => setTorreFilter(v)} placeholder="Todas las torres" />
-            )}
-          </Field>
-        )}
-        {hayFiltrosUbicacion && (
-          <button type="button" className={styles.limpiar} onClick={limpiarFiltrosUbicacion}><X size={12} /> Limpiar</button>
-        )}
-      </div>
-
-      <FiltrosActivos
-        alcance="Etapa, Frente y Torre filtran los KPIs y la tendencia. El Consolidado de abajo usa su propio mes."
-        chips={[
-          ...etapaFilter.map((v) => ({ clave: `etapa-${v}`, texto: etiquetaEtapa(v), onQuitar: () => actualizarCascada('etapa', etapaFilter.filter((x) => x !== v)) })),
-          ...frenteFilter.map((v) => ({ clave: `frente-${v}`, texto: v, onQuitar: () => actualizarCascada('frente', frenteFilter.filter((x) => x !== v)) })),
-          ...torreFilter.map((v) => ({ clave: `torre-${v}`, texto: `Torre ${v}`, onQuitar: () => setTorreFilter(torreFilter.filter((x) => x !== v)) })),
-        ]}
-      />
-      </div>
+      <section className={`${t.filtros} ${styles.filtrosFijos}`} aria-label="Filtros de ubicación">
+        <div className={t.filtrosFila}>
+          {etapasDisponibles.length > 0 && (
+            <FiltroCompacto etiqueta="Etapa" activo={etapaFilter.length > 0}>
+              <MultiSelect options={etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={etapaFilter} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas" />
+            </FiltroCompacto>
+          )}
+          {frentesDisponibles.length > 0 && (
+            <FiltroCompacto etiqueta="Frente" activo={frenteFilter.length > 0}>
+              <MultiSelect options={frenteOptions} value={frenteFilter} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos" />
+            </FiltroCompacto>
+          )}
+          {frenteFilter.length > 0 && torreOptions.length > 0 && (
+            <FiltroCompacto etiqueta="Torre" activo={torreFilter.length > 0}>
+              <MultiSelect options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={torreFilter} onChange={(v) => setTorreFilter(v)} placeholder="Todas" />
+            </FiltroCompacto>
+          )}
+          {hayFiltrosUbicacion && <button type="button" className={r.limpiar} onClick={limpiarFiltrosUbicacion}>Limpiar filtros</button>}
+          <span className={t.filtrosNota}>Etapa, frente y torre filtran los KPIs y la tendencia. El consolidado usa su propio mes.</span>
+        </div>
+      </section>
 
       {/* KPIs gerenciales */}
       <KpiMatriz
-        titulo="KPIs — a la fecha"
-        alcance="Filtrados por Etapa, Frente y Torre; no cambian con el periodo."
+        titulo="KPIs a la fecha"
+        alcance="Filtrados por etapa, frente y torre; no cambian con el periodo. Pasa el cursor por una cifra para ver de dónde sale."
         filas={[
         {
           clave: '100',
@@ -588,7 +573,7 @@ export function ResumenPage() {
           vencidas: null,
         },
         ]}
-        inventarioTitulo="Inventario y ventas (actual)"
+        inventarioTitulo="Inventario y ventas hoy"
         inventarioNota="Foto de hoy, sin filtro de periodo. Un inmueble es disponible si su estado fiducia (módulo Inmuebles) es LIBRE, y vendido en cualquier otro caso."
         inventario={[
           { label: 'Disponibles', valor: kpisActuales ? fmtMoney(kpisActuales.valorDisponible) : '—', sub: kpisActuales ? `${kpisActuales.cantidadDisponible} unidades` : undefined, descripcion: "Cantidad de inmuebles con estado fiducia LIBRE y suma de su precio unitario (Unit_Price de Zoho), a hoy. Es la misma regla de Unidades disponibles y Valor unidades disponibles del Consolidado." },
@@ -601,10 +586,10 @@ export function ResumenPage() {
         <div className={styles.consolidadoCabecera}>
           <div>
             <h2 className={styles.consolidadoTitulo}>
-              Consolidado de Cartera por Etapa
+              Consolidado de cartera por etapa
               <InfoTooltip text="Réplica en vivo del Excel “CONSOLIDADO DE CARTERA” que Gerencia arma cada mes. Las unidades y el precio de las disponibles salen del inventario de Zoho; las ventas, cuotas iniciales y pagos, de la fiducia; y la cartera, del plan de pagos de Zoho." />
             </h2>
-            <p className={styles.consolidadoSubtitulo}>Cifras en miles de millones de pesos (COP). Pasa el cursor sobre ⓘ para ver cómo se calcula cada columna. No cambia con los filtros de ubicación ni de periodo: se elige su mes aquí.</p>
+            <p className={styles.consolidadoSubtitulo}>Réplica en vivo del Excel que Gerencia arma cada mes. Cifras en miles de millones de pesos. No cambia con los filtros de arriba; pasa el cursor sobre ⓘ para ver cómo se calcula cada columna.</p>
           </div>
           <div className={styles.consolidadoControles}>
             <div className={styles.selectorMes}>
@@ -638,7 +623,7 @@ export function ResumenPage() {
           </div>
         </div>
         <ConsolidadoCarteraEtapa data={datos} comparacion={comparacion} />
-        {meses.length <= 1 && <p className={styles.avisoMeses}>Todavía no hay meses cerrados para navegar -- se va a ir guardando una foto automáticamente al cierre de cada mes.</p>}
+        <p className={styles.avisoMeses}>{meses.length <= 1 ? 'Todavía no hay meses cerrados para navegar: se guarda una foto automáticamente al cierre de cada mes.' : 'Los meses cerrados guardan una foto de los totales por etapa. El Excel detallado por negocio solo existe para el mes en vivo.'}</p>
       </div>
 
       {/* Tendencia: plan de pagos vs. recaudo real */}
@@ -646,7 +631,7 @@ export function ResumenPage() {
         <div className={styles.tendenciaHeader}>
           <div className={styles.tendenciaHeaderTop}>
             <h2 className={styles.tendenciaTitulo}>
-              Plan de pagos vs. Recaudo — tendencia
+              Plan de pagos vs. recaudo: tendencia
               <InfoTooltip text="Compara lo esperado según el plan de pagos de Zoho (por la fecha de cada cuota) contra lo recaudado según la fiducia (pagos de los negocios vendidos, por la fecha del pago). Las vistas Cuota inicial y Crédito reparten el recaudo igual que el Consolidado: lo pagado cubre primero la cuota inicial. Los negocios sin plan de pagos solo aportan recaudado. Incluye periodos futuros del plan." />
             </h2>
             <div className={styles.tendenciaHeaderAcciones}>
@@ -680,8 +665,9 @@ export function ResumenPage() {
                 onSeleccionar={(a) => { setAnioSeleccionado(a); setRangoTendencia('anio'); }}
               />
             )}
-            <span className={styles.tendenciaPeriodoNota}>Filtrada también por Etapa, Frente y Torre.</span>
           </div>
+          <div className={styles.leyendaFila}>
+          <div className={styles.tendenciaControles}>
           <div className={dashStyles.toggleGroup}>
             {FILTROS_PORCENTAJE.map((f) => (
               <button key={f.key} type="button" className={`${dashStyles.toggleButton} ${filtroPorcentaje === f.key ? dashStyles.toggleButtonActive : ''}`} onClick={() => setFiltroPorcentaje(f.key)}>
@@ -695,6 +681,8 @@ export function ResumenPage() {
                 {v.label}
               </button>
             ))}
+          </div>
+          </div>
           </div>
         </div>
 
