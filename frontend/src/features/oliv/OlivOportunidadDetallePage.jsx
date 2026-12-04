@@ -21,23 +21,21 @@
 // toda la información del inmueble, como sale en Centro Aplicaciones
 // Comercial, eso tiene el parqueadero asignado, deposito y cuarto util,
 // obviamente si no tiene lo vas a dejar como vacio".
+//
+// Rediseño 2026-12-03 (mockup "OportunidadDetalleOliv"): cabecera, Vinculados, cifras y tres pestañas con tarjetas en dos
+// columnas (los datos son los mismos de antes).
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { BackLink } from '../../components/ui/BackLink.jsx';
-import { Vinculados } from '../../components/Vinculados.jsx';
-import { StageBadge } from '../../components/ui/StageBadge.jsx';
-import { Accordion } from '../../components/ui/Accordion.jsx';
 import { Tabs } from '../../components/ui/Tabs.jsx';
+import { Vinculados } from '../../components/Vinculados.jsx';
+import { CabeceraFicha } from '../../components/ui/Ficha.jsx';
+import { CargaDetalle, ErrorCarga, RegistroNoEncontrado } from '../../components/estados/index.js';
 import { getOportunidadOliv, listPropiedadesMetadataOliv } from '../../api/oliv.js';
 import { formatCOP, formatDate, formatDateTime } from '../../utils/format.js';
-import layoutStyles from '../../components/layout/WizardLayout.module.css';
-import styles from '../oportunidades/OportunidadDetallePage.module.css';
-
-function iniciales(texto = '') {
-  const partes = String(texto).replace(/^(Baia Kristal|Oliv)\s*-\s*/i, '').trim().split(/\s+/).filter(Boolean);
-  return `${partes[0]?.[0] ?? ''}${partes.length > 1 ? partes[1][0] : ''}`.toUpperCase() || '?';
-}
-
+import { Cifras, DatosLista, EtapaCrm, TarjetaDetalle, iniciales } from '../negocios/PiezasComercial.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import c from '../negocios/PiezasComercial.module.css';
 
 // Elegidas a mano revisando qué propiedades de HubSpot vienen pobladas de
 // verdad en los negocios reales de Oliv (no solo definidas) -- el resto de
@@ -51,30 +49,11 @@ const DOCUMENTOS_Y_NEGOCIACION = [
   'plano_acotado', 'especificaciones_oliv_cartagena', 'carta_normatividad_turistica', 'cotizacion', 'anexo_parqueadero', 'carta_remisora', 'cartilla_de_negocios_fiduciarios',
 ];
 
-function InfoRow({ label, children }) {
-  return (
-    <div className={styles.infoRow}>
-      <span className={styles.miniLabel}>{label}</span>
-      <div className={styles.infoValor}>{children || '—'}</div>
-    </div>
-  );
-}
-
-function FinRenglon({ label, valor, resta = false, total = false }) {
-  return (
-    <div className={`${styles.finRenglon} ${resta ? styles.finResta : ''} ${total ? styles.finTotal : ''}`}>
-      <span>{label}</span>
-      <span>{valor}</span>
-    </div>
-  );
-}
-
 function esUrl(value) {
   return typeof value === 'string' && /^https?:\/\//i.test(value);
 }
 
 function valorCampo(tipo, value) {
-  if (esUrl(value)) return null; // se renderiza aparte como link, ver FieldGrid
   if (tipo === 'date') return formatDate(value);
   if (tipo === 'datetime') return formatDateTime(value);
   if (tipo === 'number') {
@@ -84,29 +63,84 @@ function valorCampo(tipo, value) {
   return String(value);
 }
 
-// Calcado de FieldGrid en OportunidadDetallePage.jsx -- misma grilla de 2
-// columnas, mismo criterio de "no renderizar si no hay ninguna entrada".
-function FieldGrid({ campos, propiedades, metadata }) {
-  const entries = campos.map((key) => [key, propiedades[key]]).filter(([, v]) => v != null && v !== '');
-  if (entries.length === 0) return <p className={styles.sinDatos}>Sin datos disponibles</p>;
+// Filas "etiqueta — valor" de las propiedades de HubSpot elegidas (solo las que traen dato); los enlaces van como "Ver documento".
+function filasPropiedades(campos, propiedades, metadata) {
+  return campos
+    .map((key) => [key, propiedades[key]])
+    .filter(([, v]) => v != null && v !== '')
+    .map(([key, value]) => [
+      metadata[key]?.label ?? key,
+      esUrl(value) ? (
+        <a href={value} target="_blank" rel="noreferrer" className={c.enlace}>Ver documento</a>
+      ) : (
+        valorCampo(metadata[key]?.tipo, value)
+      ),
+    ]);
+}
 
+// Información financiera de la cotización aceptada: renglones con resta en rojo y el total con raya gruesa.
+function InformacionFinanciera({ fin }) {
+  const filas = [
+    ['Valor apartamento', formatCOP(fin.valorApartamento)],
+    fin.descuento && [
+      `Descuento ${fin.descuento.tipo ?? ''}${fin.descuento.modo === 'montoFijo' ? ' (Fijo)' : fin.descuento.porcentaje != null ? ` (${fin.descuento.porcentaje} %)` : ''}`.replace(/\s+/g, ' ').trim(),
+      <span className={c.textoPeligro}>− {formatCOP(fin.descuento.monto)}</span>,
+    ],
+    fin.valorParqueadero != null && ['Valor parqueadero', formatCOP(fin.valorParqueadero)],
+    fin.valorDeposito != null && ['Valor depósito', formatCOP(fin.valorDeposito)],
+    fin.valorCuartoUtil != null && ['Valor cuarto útil', formatCOP(fin.valorCuartoUtil)],
+    fin.bonoAplicado != null && ['Bono aplicado', <span className={c.textoPeligro}>− {formatCOP(fin.bonoAplicado)}</span>],
+    ...(fin.adicionales ?? []).map((a) => [a.nombre, `+ ${formatCOP(a.monto)}`]),
+  ].filter(Boolean);
   return (
-    <div className={styles.fieldGrid}>
-      {entries.map(([key, value]) => {
-        const label = metadata[key]?.label ?? key;
-        const display = esUrl(value) ? (
-          <a href={value} target="_blank" rel="noreferrer" className={styles.link}>Ver documento</a>
-        ) : (
-          valorCampo(metadata[key]?.tipo, value)
-        );
-        return (
-          <div key={key} className={styles.fieldCell}>
-            <span className={styles.miniLabel}>{label}</span>
-            <span className={styles.fieldValor}>{display || '—'}</span>
-          </div>
-        );
-      })}
-    </div>
+    <TarjetaDetalle titulo="Información financiera">
+      <table className={c.tabla}>
+        <tbody>
+          {filas.map(([label, valor], i) => (
+            <tr key={i}>
+              <td>{label}</td>
+              <td className={c.num}>{valor}</td>
+            </tr>
+          ))}
+          <tr className={c.filaTotal}>
+            <td className={c.fuerte}>Valor total</td>
+            <td className={`${c.num} ${c.fuerte}`}>{formatCOP(fin.valorTotal)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </TarjetaDetalle>
+  );
+}
+
+function PlanDePagos({ cotizacion }) {
+  if (!cotizacion?.planDePago) {
+    return (
+      <TarjetaDetalle titulo="Plan de pagos">
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin cotización aceptada: todavía no hay plan de pagos.</p>
+      </TarjetaDetalle>
+    );
+  }
+  return (
+    <TarjetaDetalle titulo="Plan de pagos" pie={`Cotización aceptada · Unidad ${cotizacion.unitCode} · ${formatDateTime(cotizacion.createdAt)}`}>
+      <table className={c.tabla}>
+        <thead>
+          <tr>
+            <th>Concepto</th>
+            <th>Fecha</th>
+            <th className={c.num}>Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cotizacion.planDePago.map((cuota) => (
+            <tr key={cuota.numero}>
+              <td>{cuota.concepto}</td>
+              <td>{cuota.fecha_estimada ? formatDate(cuota.fecha_estimada) : '—'}</td>
+              <td className={`${c.num} ${c.fuerte}`}>{formatCOP(cuota.valor)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TarjetaDetalle>
   );
 }
 
@@ -117,6 +151,7 @@ export function OlivOportunidadDetallePage() {
   const [metadata, setMetadata] = useState({});
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     setCargando(true);
@@ -125,52 +160,47 @@ export function OlivOportunidadDetallePage() {
       .then(([opRes, metaRes]) => {
         setOp(opRes.data);
         const map = {};
-        metaRes.data.forEach((p) => { map[p.name] = p; });
+        metaRes.data.forEach((m) => { map[m.name] = m; });
         setMetadata(map);
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => setError(err))
       .finally(() => setCargando(false));
-  }, [id]);
+  }, [id, intento]);
 
-  if (cargando) return <p className={styles.cargando}>Cargando…</p>;
-  if (error || !op) return <p className={styles.error}>{error || 'Oportunidad no encontrada'}</p>;
+  if (cargando) return <CargaDetalle />;
+  if (error?.status === 404 || error?.status === 400 || (!error && !op)) {
+    return <RegistroNoEncontrado titulo="Esta oportunidad no existe o fue eliminada" volverA="/oliv/oportunidades" textoVolver="Volver a Oportunidades" />;
+  }
+  if (error) return <ErrorCarga titulo="No se pudo cargar la oportunidad." mensaje={error.message} onReintentar={() => setIntento((i) => i + 1)} />;
 
   const propiedades = op.propiedades ?? {};
+  const cot = op.cotizacionAceptada;
+  const unidadNota = [cot?.unitTower && `Torre ${cot.unitTower}`, cot?.unitFloor != null && `piso ${cot.unitFloor}`].filter(Boolean).join(' · ');
+  const ultimaAceptada = propiedades.fecha_ultima_cotizacion_aceptada;
 
   return (
-    <div className={styles.page}>
+    <div className={p.page}>
       <BackLink to="/oliv/oportunidades">Oportunidades</BackLink>
 
-      <section className={layoutStyles.hero}>
-        <div className={layoutStyles.heroAvatar}>{iniciales(op.nombreContacto || op.dealName)}</div>
-        <div className={layoutStyles.heroInfo}>
-          <h1 className={layoutStyles.heroName}>{op.nombreContacto || op.dealName}</h1>
-          <p className={layoutStyles.heroRole}>{op.proyecto || op.dealName || 'Oportunidad'}</p>
-          <p className={layoutStyles.heroMeta}>Última sincronización: {formatDateTime(op.ultimoSyncEn)}</p>
-        </div>
-        <div className={layoutStyles.heroSide}>
-          <StageBadge stage={op.stage} />
-          {op.referenciaRecaudo && <span className={styles.refBadge}>Ref. {op.referenciaRecaudo}</span>}
-        </div>
-      </section>
+      <CabeceraFicha
+        iniciales={iniciales(op.nombreContacto || op.dealName)}
+        titulo={op.dealName || op.nombreContacto}
+        pildora={<EtapaCrm stage={op.stage} />}
+        meta={[op.nombreContacto, op.proyecto, op.referenciaRecaudo && `Ref. ${op.referenciaRecaudo}`, op.ultimoSyncEn && `Sincronizada el ${formatDateTime(op.ultimoSyncEn)}`].filter(Boolean).join(' · ')}
+      />
 
       <Vinculados proyecto="oliv" tipo="oportunidad" id={id} />
 
-      <div className={styles.kpiGrid}>
-        <div className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Monto</p>
-          <p className={styles.kpiValor}>{op.amount != null ? formatCOP(op.amount) : 'Sin definir'}</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Unidad</p>
-          <p className={styles.kpiValor}>{op.cotizacionAceptada?.unitCode || '—'}</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Cotizaciones enviadas</p>
-          <p className={styles.kpiValor}>{propiedades.numero_de_cotizaciones_enviadas ?? '—'}</p>
-        </div>
-      </div>
+      <Cifras
+        etiqueta="Cifras de la oportunidad"
+        items={[
+          { label: 'Monto', valor: op.amount != null ? formatCOP(op.amount) : 'Sin definir', nota: 'Valor del negocio en HubSpot' },
+          { label: 'Unidad', valor: cot?.unitCode || '—', nota: unidadNota || 'Sin cotización aceptada' },
+          { label: 'Cotizaciones enviadas', valor: propiedades.numero_de_cotizaciones_enviadas ?? '—', nota: ultimaAceptada ? `La última, aceptada el ${valorCampo(metadata.fecha_ultima_cotizacion_aceptada?.tipo, ultimaAceptada)}` : null },
+        ]}
+      />
 
+      <div className={c.pestanasLinea}>
       <Tabs
         ariaLabel="Secciones de la oportunidad"
         value={tab}
@@ -181,124 +211,74 @@ export function OlivOportunidadDetallePage() {
           { key: 'documentos', label: 'Documentos y negociación' },
         ]}
       />
+      </div>
 
       {tab === 'resumen' && (
-        <div className={styles.body}>
-          <div className={styles.columna}>
-            <div className={styles.card}>
-              <p className={styles.subtitulo}>Información general</p>
-              <InfoRow label="Contacto">{op.nombreContacto}</InfoRow>
-              <InfoRow label="Email">{op.email ? <a href={`mailto:${op.email}`} className={styles.link}>{op.email}</a> : null}</InfoRow>
-              <InfoRow label="Teléfono">{op.telefono ? <a href={`tel:${op.telefono}`} className={styles.link}>{op.telefono}</a> : null}</InfoRow>
-              <InfoRow label="Proyecto">{op.proyecto}</InfoRow>
-              <InfoRow label="Referencia Recaudo">{op.referenciaRecaudo ? <span className={styles.refBadge}>{op.referenciaRecaudo}</span> : null}</InfoRow>
-              <InfoRow label="Tipo de identificación">{propiedades.contacto?.identification_type}</InfoRow>
-              <InfoRow label="Identificación">{propiedades.contacto?.identification_number}</InfoRow>
-              <InfoRow label="País de residencia">{propiedades.contacto?.paisdropdown}</InfoRow>
-              <InfoRow label="Departamento de residencia">{propiedades.contacto?.departamento_de_colombia}</InfoRow>
-              <InfoRow label="Ciudad de residencia">{propiedades.ciudad_de_residencia}</InfoRow>
-              <InfoRow label="País de ciudadanía">{propiedades.pais_de_ciudadania}</InfoRow>
-              <InfoRow label="Nacionalidad">{propiedades.nacionalidad}</InfoRow>
-              <InfoRow label="Residencia">{propiedades.residencia}</InfoRow>
-              <InfoRow label="Método de contacto preferido">{propiedades.metodo_de_contacto_preferido}</InfoRow>
-            </div>
+        <div className={c.columnas}>
+          <div className={c.columna}>
+            <TarjetaDetalle titulo="Información general">
+              <DatosLista
+                filas={[
+                  ['Contacto', op.nombreContacto],
+                  ['Email', op.email && <a href={`mailto:${op.email}`} className={c.enlace}>{op.email}</a>],
+                  ['Teléfono', op.telefono && <a href={`tel:${op.telefono}`} className={c.enlace}>{op.telefono}</a>],
+                  ['Proyecto', op.proyecto],
+                  ['Referencia de recaudo', op.referenciaRecaudo && <span className={c.ref}>{op.referenciaRecaudo}</span>],
+                  ['Tipo de identificación', propiedades.contacto?.identification_type],
+                  ['Identificación', propiedades.contacto?.identification_number],
+                  ['País de residencia', propiedades.contacto?.paisdropdown],
+                  ['Departamento de residencia', propiedades.contacto?.departamento_de_colombia],
+                  ['Ciudad de residencia', propiedades.ciudad_de_residencia],
+                  ['País de ciudadanía', propiedades.pais_de_ciudadania],
+                  ['Nacionalidad', propiedades.nacionalidad],
+                  ['Residencia', propiedades.residencia],
+                  ['Método de contacto preferido', propiedades.metodo_de_contacto_preferido],
+                ]}
+              />
+            </TarjetaDetalle>
           </div>
-
-          <div className={styles.columna}>
-            <div className={styles.card}>
-              <p className={styles.subtitulo}>Inmueble</p>
-              {op.cotizacionAceptada ? (
-                <>
-                  <InfoRow label="Unidad">{op.cotizacionAceptada.unitCode}</InfoRow>
-                  <InfoRow label="Torre">{op.cotizacionAceptada.unitTower}</InfoRow>
-                  <InfoRow label="Piso">{op.cotizacionAceptada.unitFloor}</InfoRow>
-                  <InfoRow label="Parqueadero asignado">{op.cotizacionAceptada.parqueadero?.nombre}</InfoRow>
-                  <InfoRow label="Depósito">{op.cotizacionAceptada.deposito?.nombre}</InfoRow>
-                  <InfoRow label="Cuarto útil">{op.cotizacionAceptada.cuartoUtil?.nombre}</InfoRow>
-                </>
+          <div className={c.columna}>
+            <TarjetaDetalle titulo="Inmueble">
+              {cot ? (
+                <DatosLista
+                  filas={[
+                    ['Unidad', cot.unitCode],
+                    ['Torre', cot.unitTower],
+                    ['Piso', cot.unitFloor],
+                    ['Parqueadero asignado', cot.parqueadero?.nombre || '—'],
+                    ['Depósito', cot.deposito?.nombre || '—'],
+                    ['Cuarto útil', cot.cuartoUtil?.nombre || '—'],
+                  ]}
+                />
               ) : (
-                <p className={styles.sinDatos}>Sin cotización aceptada</p>
+                <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin cotización aceptada.</p>
               )}
-            </div>
-
-            <div className={styles.card}>
-              <p className={styles.subtitulo}>Preferencias del inmueble</p>
-              <FieldGrid campos={PREFERENCIAS_INMUEBLE} propiedades={propiedades} metadata={metadata} />
-            </div>
+            </TarjetaDetalle>
+            <TarjetaDetalle titulo="Preferencias del inmueble">
+              <DatosLista filas={filasPropiedades(PREFERENCIAS_INMUEBLE, propiedades, metadata)} vacio="Sin datos disponibles." />
+            </TarjetaDetalle>
           </div>
         </div>
       )}
 
       {tab === 'cotizaciones' && (
-        <div className={styles.columna}>
-          <div className={styles.card}>
-            <p className={styles.subtitulo}>Cotizaciones</p>
-            <FieldGrid campos={COTIZACIONES} propiedades={propiedades} metadata={metadata} />
+        <div className={c.columnas}>
+          <div className={c.columna}>
+            {cot?.informacionFinanciera && <InformacionFinanciera fin={cot.informacionFinanciera} />}
+            <PlanDePagos cotizacion={cot} />
           </div>
-
-          {op.cotizacionAceptada?.informacionFinanciera && (() => {
-            const fin = op.cotizacionAceptada.informacionFinanciera;
-            return (
-              <div className={styles.card}>
-                <p className={styles.subtitulo}>Información financiera</p>
-                <div>
-                  <FinRenglon label="Valor apartamento" valor={formatCOP(fin.valorApartamento)} />
-                  {fin.descuento && (
-                    <FinRenglon resta label={`Descuento ${fin.descuento.tipo ?? ''}${fin.descuento.modo === 'montoFijo' ? ' (Fijo)' : fin.descuento.porcentaje != null ? ` (${fin.descuento.porcentaje}%)` : ''}`.trim()} valor={`− ${formatCOP(fin.descuento.monto)}`} />
-                  )}
-                  {fin.valorParqueadero != null && <FinRenglon label="Valor parqueadero" valor={formatCOP(fin.valorParqueadero)} />}
-                  {fin.valorDeposito != null && <FinRenglon label="Valor depósito" valor={formatCOP(fin.valorDeposito)} />}
-                  {fin.valorCuartoUtil != null && <FinRenglon label="Valor cuarto útil" valor={formatCOP(fin.valorCuartoUtil)} />}
-                  {fin.bonoAplicado != null && <FinRenglon resta label="Bono aplicado" valor={`− ${formatCOP(fin.bonoAplicado)}`} />}
-                  {fin.adicionales.map((a, i) => <FinRenglon key={i} label={a.nombre} valor={`+ ${formatCOP(a.monto)}`} />)}
-                  <FinRenglon total label="Valor total" valor={formatCOP(fin.valorTotal)} />
-                </div>
-              </div>
-            );
-          })()}
-
-          {op.cotizacionAceptada?.planDePago ? (
-            <Accordion collapsible={false} title="Plan de Pagos">
-              <div className={styles.seccionBody}>
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th>Concepto</th>
-                        <th>Fecha</th>
-                        <th className={styles.right}>Valor</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {op.cotizacionAceptada.planDePago.map((cuota) => (
-                        <tr key={cuota.numero}>
-                          <td>{cuota.concepto}</td>
-                          <td>{cuota.fecha_estimada ? formatDate(cuota.fecha_estimada) : '—'}</td>
-                          <td className={`${styles.right} ${styles.montoFuerte}`}>{formatCOP(cuota.valor)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className={styles.aviso}>
-                  Cotización aceptada · Unidad {op.cotizacionAceptada.unitCode} · {formatDateTime(op.cotizacionAceptada.createdAt)}
-                </p>
-              </div>
-            </Accordion>
-          ) : (
-            <div className={styles.card}>
-              <p className={styles.subtitulo}>Plan de Pagos</p>
-              <p className={styles.sinDatos}>Sin cotización aceptada: todavía no hay plan de pagos.</p>
-            </div>
-          )}
+          <div className={c.columna}>
+            <TarjetaDetalle titulo="Cotizaciones">
+              <DatosLista filas={filasPropiedades(COTIZACIONES, propiedades, metadata)} vacio="Sin datos disponibles." />
+            </TarjetaDetalle>
+          </div>
         </div>
       )}
 
       {tab === 'documentos' && (
-        <div className={styles.card}>
-          <p className={styles.subtitulo}>Documentos y negociación</p>
-          <FieldGrid campos={DOCUMENTOS_Y_NEGOCIACION} propiedades={propiedades} metadata={metadata} />
-        </div>
+        <TarjetaDetalle titulo="Documentos y negociación">
+          <DatosLista filas={filasPropiedades(DOCUMENTOS_Y_NEGOCIACION, propiedades, metadata)} vacio="Sin datos disponibles." />
+        </TarjetaDetalle>
       )}
     </div>
   );

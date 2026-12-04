@@ -1,0 +1,180 @@
+/* Detalle de un negocio (rediseño 2026-12-03, mockups "NegocioDetalle" y "NegocioConciliacion"): barra de avance del plan,
+   saldos, pagos aplicados a una cuota. Lo común (tarjetas, tablas, datos) sale de PiezasComercial.module.css. */
+
+/* Avance del plan de pagos: pagado (verde), vencido sin pagar (rojo) y por vencer (gris). */
+.avance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 24px 16px;
+}
+
+.avanceTexto {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
+  color: var(--color-ink-secondary);
+}
+
+.avanceTexto strong {
+  color: var(--color-ink);
+}
+
+.barra {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+}
+
+.barraPagado {
+  background: var(--color-success-ink);
+}
+
+.barraVencido {
+  background: var(--color-danger-ink);
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-secondary);
+}
+
+.leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.leyenda i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.puntoPagado {
+  background: var(--color-success-ink);
+}
+
+.puntoVencido {
+  background: var(--color-danger-ink);
+}
+
+.puntoPorVencer {
+  background: var(--color-surface-hover);
+}
+
+/* Bloques de saldo (tarjeta "Saldo" del resumen y tarjetas de la conciliación). */
+.saldos {
+  display: flex;
+  flex-direction: column;
+}
+
+.saldos > .saldo + .saldo {
+  border-top: 1px solid var(--color-border);
+}
+
+.saldosGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.saldo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 24px;
+  font-size: 0.8125rem;
+}
+
+.saldo > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.saldoEtiqueta {
+  font-size: 0.8125rem;
+  color: var(--color-ink-secondary);
+}
+
+.saldoValor {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.saldoGrid .saldoValor {
+  font-size: 1.375rem;
+}
+
+.saldoFecha {
+  align-items: flex-end;
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.saldoFecha .saldoEtiqueta {
+  font-weight: 400;
+}
+
+/* Resumen del historial dentro de la tarjeta "Pagos". */
+.resumenPagos {
+  border-bottom: 0;
+}
+
+/* Estado de una cuota: badge y debajo la fecha en que venció o se pagó. */
+.estadoCuota {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 0.75rem;
+}
+
+/* Pagos aplicados a una cuota (fila desplegada de la conciliación). */
+.pagosTitulo {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-secondary);
+}
+
+.listaPagos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.filaPago {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.pagoValor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.tablaMovimientos {
+  overflow-x: auto;
+  border-top: 1px solid var(--color-border);
+}

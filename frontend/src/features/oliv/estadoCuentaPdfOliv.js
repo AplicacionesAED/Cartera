@@ -113,7 +113,8 @@ function drawEncabezadoContinuacion(doc, negocio, pageWidth, logoDataUrl) {
   doc.line(14, 15, pageWidth - 14, 15);
 }
 
-export async function exportarEstadoCuentaOliv(negocio) {
+// Arma el PDF sin descargarlo: la ficha del negocio lo muestra en una vista previa y descarga con `doc.save(filename)`.
+export async function generarEstadoCuentaOliv(negocio) {
   const { cuotas, resumen } = negocio.conciliacion;
   const movimientos = negocio.historialMovimientos || [];
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -259,5 +260,10 @@ export async function exportarEstadoCuentaOliv(negocio) {
   });
 
   const filename = `Estado de Cuenta - ${negocio.referencia || 'negocio'}${nombrePrincipal ? ' - ' + nombrePrincipal : ''}.pdf`;
+  return { doc, filename };
+}
+
+export async function exportarEstadoCuentaOliv(negocio) {
+  const { doc, filename } = await generarEstadoCuentaOliv(negocio);
   doc.save(filename);
 }

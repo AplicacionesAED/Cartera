@@ -5,21 +5,18 @@
 // legado esa página se llamaba "Dashboard" mientras que "Oportunidades" era
 // solo el título mostrado; acá el nombre del archivo ya es el correcto. Sin
 // KPIs ni columna "Última Sync" (quitados 2026-09-16, a pedido del
-// usuario) -- solo queda la barra de estado de sync (SyncStatusBar) para esa
+// usuario) -- solo queda la línea de estado de sync para esa
 // información. Tampoco "Pago Separación" (quitada 2026-09-24) -- ese dato ya
 // se ve en el detalle de la oportunidad, no hacía falta duplicarlo acá.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+// Rediseño 2026-12-03 (mockup "Oportunidades"): una tarjeta con título, herramientas compactas, tabla y pie.
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ListFilter, RefreshCw, Layers, MapPin, Building } from 'lucide-react';
+import { Check, RefreshCw, Search } from 'lucide-react';
 import { Button } from '../../components/ui/Button.jsx';
-import { StageBadge } from '../../components/ui/StageBadge.jsx';
-import { Field, TextInput } from '../../components/ui/Field.jsx';
-import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
-import { frentesDisponibles, torresDisponibles, podarSeleccion } from '../../utils/cascadaFiltros.js';
-import { InfoTooltip } from '../../components/ui/InfoTooltip.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { SortHeader } from '../../components/ui/SortHeader.jsx';
 import { useSortableTable, ariaSort } from '../../hooks/useSortableTable.js';
+import { frentesDisponibles, torresDisponibles, podarSeleccion } from '../../utils/cascadaFiltros.js';
 import { listOportunidades, listStages, iniciarSyncOportunidades, getSyncStatusOportunidades, iniciarBackfillSubforms, getBackfillSubformsStatus } from '../../api/oportunidades.js';
 import { SyncProgreso } from '../../components/SyncProgreso.jsx';
 import { SyncModoButton } from '../../components/SyncModoButton.jsx';
@@ -27,19 +24,24 @@ import { usePersistentState } from '../../hooks/usePersistentState.js';
 import { useSyncControl, normalizarEstadoLog, normalizarEstadoRunning } from '../../hooks/useSyncControl.js';
 import { formatDateTime } from '../../utils/format.js';
 import { etiquetaEtapa } from '../../utils/etapas.js';
-import styles from './OportunidadesListPage.module.css';
-
-function iniciales(texto = '') {
-  const partes = String(texto).replace(/^(Baia Kristal|Oliv)\s*-\s*/i, '').trim().split(/\s+/).filter(Boolean);
-  return `${partes[0]?.[0] ?? ''}${partes.length > 1 ? partes[1][0] : ''}`.toUpperCase() || '?';
-}
+import { ErrorCarga, FilaEstado, VacioSinDatos, VacioSinResultados, useConfirmar } from '../../components/estados/index.js';
+import { FiltroMultiple, EtapaCrm, FilasCarga, iniciales } from '../negocios/PiezasComercial.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import r from '../../components/ui/Registro.module.css';
+import c from '../negocios/PiezasComercial.module.css';
 
 const MODOS_SYNC = [
   { value: 'cambios', label: 'Sincronizar cambios', descripcion: 'Trae solo lo que cambió en Zoho desde la última sincronización (rápido).' },
   { value: 'todo', label: 'Sincronizar todo', descripcion: 'Vuelve a traer todas las oportunidades que cumplen la regla, con toda su información y su plan de pagos (tarda más).' },
 ];
 
-function SyncStatusBar({ onTerminado }) {
+const FILTROS_VACIOS = { search: '', stage: [], etapa: [], frente: [], torre: [] };
+const COLUMNAS = 4;
+const n = (v) => Number(v ?? 0).toLocaleString('es-CO');
+
+// Línea de estado y botones de sincronización con Zoho (cambios/todo y "Actualizar planes de pago"), en el encabezado.
+function useSyncZoho(onTerminado) {
+  const confirmar = useConfirmar();
   const [modo, setModo] = usePersistentState('oportunidades:sync-modo', 'cambios');
   const sync = useSyncControl({
     iniciar: () => iniciarSyncOportunidades(modo === 'todo'),
@@ -59,49 +61,67 @@ function SyncStatusBar({ onTerminado }) {
   const errorSync = sync.errorInicio || syncPlanes.errorInicio;
   const resultadoPlanes = syncPlanes.ejecutado && !syncPlanes.corriendo ? syncPlanes.estado : null;
 
-  return (
-    <div className={styles.syncBar}>
-      {sync.corriendo ? (
-        <SyncProgreso progreso={sync.progreso} recibidoEn={sync.recibidoEn} titulo="Sincronizando con Zoho…" compacto embebido />
-      ) : syncPlanes.corriendo ? (
-        <SyncProgreso progreso={syncPlanes.progreso} recibidoEn={syncPlanes.recibidoEn} titulo="Actualizando planes de pago desde Zoho…" compacto embebido />
-      ) : (
+  const linea = sync.corriendo || syncPlanes.corriendo ? null : (
+    <p className={c.syncLinea}>
+      {status?.status === 'never' && 'Sin sincronizaciones con Zoho todavía'}
+      {status?.status === 'success' && (
         <>
-          <div className={styles.syncEstado}>
-            {status?.status === 'never' && 'Sin sincronizaciones'}
-            {status?.status === 'success' && (
-              <span>
-                Última sync: <strong>{formatDateTime(status.finalizadoEn)}</strong>{' '}
-                <span className={styles.syncOk}>({status.registrosSync} reg.)</span>
-              </span>
-            )}
-            {errorSync && <span className={styles.syncError}>No se pudo iniciar la sincronización: {errorSync}</span>}
-            {!errorSync && resultadoPlanes?.cancelada && <span>Actualización de planes cancelada: {resultadoPlanes.result?.actualizadas ?? 0} planes ya quedaron actualizados</span>}
-            {!errorSync && resultadoPlanes?.ok === true && <span className={styles.syncOk}>Planes de pago actualizados ({resultadoPlanes.result?.actualizadas ?? 0}{resultadoPlanes.result?.errores > 0 ? `, ${resultadoPlanes.result.errores} con error` : ''})</span>}
-            {!errorSync && status?.status === 'cancelled' && <span>Última sync cancelada: se conservó lo ya guardado</span>}
-            {!errorSync && status?.status === 'error' && (
-              <span className={styles.syncError}>Error en sync: {status.errorMsg?.slice(0, 120)}</span>
-            )}
-          </div>
-          <Button variant="secondary" onClick={() => { if (window.confirm('Se volverá a leer de Zoho el plan de pagos de TODAS las oportunidades (más de 4.000; tarda bastante). Puedes cancelar en cualquier momento sin perder lo ya actualizado. ¿Continuar?')) syncPlanes.ejecutar(); }}>
-            <span className={styles.botonSyncInterior}>
-              <RefreshCw size={14} aria-hidden="true" />
-              Actualizar planes de pago
-            </span>
-          </Button>
-          <SyncModoButton
-            opciones={MODOS_SYNC}
-            modo={modo}
-            onModo={setModo}
-            onEjecutar={(m) => {
-              if (m === 'todo' && !window.confirm('Se volverán a traer de Zoho TODAS las oportunidades que cumplen la regla, con su información completa y su plan de pagos. Tarda varios minutos y puedes cancelar sin perder lo ya guardado. ¿Continuar?')) return;
-              sync.ejecutar();
-            }}
-          />
+          <Check size={14} className={c.syncOk} aria-hidden="true" />
+          Última sincronización con Zoho: <strong>{formatDateTime(status.finalizadoEn)}</strong> · {n(status.registrosSync)} registros
         </>
       )}
-    </div>
+      {errorSync && <span className={c.syncError}>No se pudo iniciar la sincronización: {errorSync}</span>}
+      {!errorSync && resultadoPlanes?.cancelada && <span>· Actualización de planes cancelada: {resultadoPlanes.result?.actualizadas ?? 0} planes ya quedaron actualizados</span>}
+      {!errorSync && resultadoPlanes?.ok === true && <span className={c.syncOk}>· Planes de pago actualizados ({resultadoPlanes.result?.actualizadas ?? 0}{resultadoPlanes.result?.errores > 0 ? `, ${resultadoPlanes.result.errores} con error` : ''})</span>}
+      {!errorSync && status?.status === 'cancelled' && <span>Última sincronización cancelada: se conservó lo ya guardado</span>}
+      {!errorSync && status?.status === 'error' && <span className={c.syncError}>Error en la sincronización: {status.errorMsg?.slice(0, 120)}</span>}
+    </p>
   );
+
+  const acciones = sync.corriendo ? (
+    <SyncProgreso progreso={sync.progreso} recibidoEn={sync.recibidoEn} titulo="Sincronizando con Zoho…" compacto embebido />
+  ) : syncPlanes.corriendo ? (
+    <SyncProgreso progreso={syncPlanes.progreso} recibidoEn={syncPlanes.recibidoEn} titulo="Actualizando planes de pago desde Zoho…" compacto embebido />
+  ) : (
+    <>
+      <Button
+        variant="secondary"
+        onClick={async () => {
+          const ok = await confirmar({
+            titulo: '¿Actualizar los planes de pago?',
+            texto: 'Se volverá a leer de Zoho el plan de pagos de TODAS las oportunidades (más de 4.000; tarda bastante). Puedes cancelar en cualquier momento sin perder lo ya actualizado.',
+            boton: 'Actualizar',
+            tono: 'normal',
+          });
+          if (ok) syncPlanes.ejecutar();
+        }}
+      >
+        <span className={c.botonInterior}>
+          <RefreshCw size={14} aria-hidden="true" />
+          Actualizar planes de pago
+        </span>
+      </Button>
+      <SyncModoButton
+        opciones={MODOS_SYNC}
+        modo={modo}
+        onModo={setModo}
+        onEjecutar={async (m) => {
+          if (m === 'todo') {
+            const ok = await confirmar({
+              titulo: '¿Sincronizar todo con Zoho?',
+              texto: 'Se volverán a traer de Zoho TODAS las oportunidades que cumplen la regla, con su información completa y su plan de pagos. Tarda varios minutos y puedes cancelar sin perder lo ya guardado.',
+              boton: 'Sincronizar todo',
+              tono: 'normal',
+            });
+            if (!ok) return;
+          }
+          sync.ejecutar();
+        }}
+      />
+    </>
+  );
+
+  return { linea, acciones };
 }
 
 export function OportunidadesListPage() {
@@ -109,9 +129,10 @@ export function OportunidadesListPage() {
   // Deliberadamente useState normal (NO usePersistentState) -- pedido explícito
   // del usuario: a diferencia del resto de listados del proyecto, este módulo
   // no debe recordar filtros/página entre visitas, deben arrancar limpios.
-  const [filtros, setFiltros] = useState({ search: '', stage: [], etapa: [], frente: [], torre: [] });
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
   const [pagina, setPagina] = useState(1);
   const [resultado, setResultado] = useState(null);
+  const [totalGeneral, setTotalGeneral] = useState(null);
   const [stages, setStages] = useState([]);
   const [opciones, setOpciones] = useState({
     etapasDisponibles: [],
@@ -121,6 +142,7 @@ export function OportunidadesListPage() {
     torresPorEtapaFrente: {},
   });
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
 
   // 'remote': el orden se resuelve en el backend ANTES de paginar (ver
   // oportunidad.service.js#list) -- mismo patrón que OtrosiesPage.jsx.
@@ -144,6 +166,7 @@ export function OportunidadesListPage() {
 
   async function cargar() {
     setCargando(true);
+    setError(null);
     try {
       const res = await listOportunidades({ ...filtros, sortBy: sort.key ?? undefined, sortDir: sort.direction ?? undefined, page: pagina, limit: 20 });
       setResultado(res.data);
@@ -154,19 +177,34 @@ export function OportunidadesListPage() {
         torresPorFrente: res.data.torresPorFrente ?? prev.torresPorFrente,
         torresPorEtapaFrente: res.data.torresPorEtapaFrente ?? prev.torresPorEtapaFrente,
       }));
+    } catch (err) {
+      setError(err.message);
     } finally {
       setCargando(false);
     }
   }
 
+  function cargarTotalGeneral() {
+    listOportunidades({ page: 1, limit: 1 })
+      .then((res) => setTotalGeneral(res.data.pagination?.total ?? null))
+      .catch(() => setTotalGeneral(null));
+  }
+
   useEffect(() => {
-    listStages().then((res) => setStages(res.data));
+    listStages().then((res) => setStages(res.data)).catch(() => {});
+    cargarTotalGeneral();
   }, []);
 
   useEffect(() => {
     cargar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtros, pagina, sort]);
+
+  const syncZoho = useSyncZoho(() => {
+    cargar();
+    cargarTotalGeneral();
+    listStages().then((res) => setStages(res.data)).catch(() => {});
+  });
 
   function actualizarFiltro(campo, valor) {
     setFiltros((prev) => ({ ...prev, [campo]: valor }));
@@ -185,117 +223,63 @@ export function OportunidadesListPage() {
   const torreOptions = torresDisponibles(opciones, filtros.etapa, filtros.frente);
 
   const meta = resultado ?? {};
+  const total = meta.pagination?.total;
   const hayFiltros = Object.values(filtros).some((valor) => (Array.isArray(valor) ? valor.length > 0 : valor !== ''));
   const limpiarFiltros = () => {
-    setFiltros({ search: '', stage: [], etapa: [], frente: [], torre: [] });
+    setFiltros(FILTROS_VACIOS);
     setPagina(1);
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Oportunidades</h1>
-          <p className={styles.subtitle}>
-            CRM Zoho{meta.pagination ? ` · ${meta.pagination.total.toLocaleString('es-CO')} oportunidades` : ''}
+    <div className={p.page}>
+      <div className={p.header}>
+        <div className={`${p.headerText} ${c.cabeceraTexto}`}>
+          <h1 className={p.title}>Oportunidades</h1>
+          <p className={`${p.subtitle} ${c.subtituloAncho}`}>
+            Los negocios del CRM de Zoho con su etapa, su referencia de recaudo y el inmueble que separan. Se sincronizan solas a las 04:00 y a las 12:30.
           </p>
+          {syncZoho.linea}
         </div>
-        <SyncStatusBar
-          onTerminado={() => {
-            cargar();
-            listStages().then((res) => setStages(res.data)).catch(() => {});
-          }}
-        />
+        <div className={`${p.actions} ${c.accionesAbajo}`}>{syncZoho.acciones}</div>
       </div>
 
-      <div className={styles.row}>
-        <Field
-          className={styles.fieldMd}
-          label={
-            <span className={styles.labelConIcono}>
-              <Search size={13} />
-              Buscar
-              <InfoTooltip text="Escribe el nombre del negocio, el contacto o el número de referencia para filtrar la lista." />
+      <section className={p.lista} aria-label="Oportunidades de Zoho">
+        <div className={p.listaCabeza}>
+          <h2 className={p.listaTitulo}>Oportunidades de Zoho</h2>
+          {total != null && (
+            <span className={c.conteo}>
+              {hayFiltros && totalGeneral != null ? `${n(total)} de ${n(totalGeneral)} con los filtros` : `${n(total)} oportunidades`}
             </span>
-          }
-        >
-          {(p) => <TextInput {...p} value={filtros.search} onChange={(e) => actualizarFiltro('search', e.target.value)} placeholder="Nombre, contacto o referencia…" />}
-        </Field>
-        <Field
-          className={styles.fieldLg}
-          label={
-            <span className={styles.labelConIcono}>
-              <ListFilter size={13} />
-              Etapa CRM
-              <InfoTooltip text="Filtra por la fase del proceso comercial (calificación, propuesta, negociación, cerrado…)." />
-            </span>
-          }
-        >
-          {(p) => (
-            <MultiSelect {...p} options={stages} value={filtros.stage} onChange={(v) => actualizarFiltro('stage', v)} placeholder="Todas las etapas" />
           )}
-        </Field>
-        {opciones.etapasDisponibles.length > 0 && (
-          <Field
-            className={styles.fieldSm}
-            label={
-              <span className={styles.labelConIcono}>
-                <Layers size={13} />
-                Etapa del inmueble
-                <InfoTooltip text="Filtra por la etapa del inmueble asociado a la oportunidad." />
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={opciones.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={filtros.etapa} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas las etapas" />
-            )}
-          </Field>
-        )}
-        {frenteOptions.length > 0 && (
-          <Field
-            className={styles.fieldSm}
-            label={
-              <span className={styles.labelConIcono}>
-                <MapPin size={13} />
-                Frente
-                <InfoTooltip text="Filtra por el proyecto/desarrollo del inmueble asociado a la oportunidad. Si hay una etapa elegida, solo se muestran los frentes de esa etapa." />
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={frenteOptions} value={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos los frentes" />
-            )}
-          </Field>
-        )}
-        {filtros.frente.length > 0 && torreOptions.length > 0 && (
-          <Field
-            className={styles.fieldSm}
-            label={
-              <span className={styles.labelConIcono}>
-                <Building size={13} />
-                Torre
-                <InfoTooltip text="Filtra por la torre del frente seleccionado." />
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas las torres" />
-            )}
-          </Field>
-        )}
-        {hayFiltros && (
-          <button type="button" className={styles.limpiar} onClick={limpiarFiltros}>
-            Limpiar filtros
-          </button>
-        )}
-      </div>
+        </div>
 
-      <div className={styles.tableWrap}>
-        {cargando ? (
-          <p className={styles.cargando}>Cargando…</p>
-        ) : (
-          <>
-          <table className={styles.table}>
+        <div className={`${r.herramientas} ${c.herramientas}`}>
+          <label className={`${r.buscador} ${c.buscador}`}>
+            <Search size={16} aria-hidden="true" />
+            <input type="search" value={filtros.search} onChange={(e) => actualizarFiltro('search', e.target.value)} placeholder="Nombre, contacto o referencia…" aria-label="Buscar oportunidades" />
+          </label>
+          <FiltroMultiple etiqueta="Etapa CRM" opciones={stages} valor={filtros.stage} onChange={(v) => actualizarFiltro('stage', v)} />
+          {opciones.etapasDisponibles.length > 0 && (
+            <FiltroMultiple
+              etiqueta="Etapa del inmueble"
+              opciones={opciones.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))}
+              valor={filtros.etapa}
+              onChange={(v) => actualizarCascada('etapa', v)}
+            />
+          )}
+          {frenteOptions.length > 0 && <FiltroMultiple etiqueta="Frente" opciones={frenteOptions} valor={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} todos="Todos" />}
+          {filtros.frente.length > 0 && torreOptions.length > 0 && (
+            <FiltroMultiple etiqueta="Torre" opciones={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} valor={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} />
+          )}
+          {hayFiltros && (
+            <button type="button" className={r.limpiar} onClick={limpiarFiltros}>
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+
+        <div className={p.tableWrap}>
+          <table className={p.table}>
             <thead>
               <tr>
                 <th aria-sort={ariaSort(sort, 'dealName')}>
@@ -305,7 +289,7 @@ export function OportunidadesListPage() {
                   <SortHeader label="Etapa CRM" sortKey="stage" sort={sort} onSort={toggleSort} />
                 </th>
                 <th aria-sort={ariaSort(sort, 'referenciaRecaudo')}>
-                  <SortHeader label="Ref. Recaudo" sortKey="referenciaRecaudo" sort={sort} onSort={toggleSort} />
+                  <SortHeader label="Ref. recaudo" sortKey="referenciaRecaudo" sort={sort} onSort={toggleSort} />
                 </th>
                 <th aria-sort={ariaSort(sort, 'inmueble')}>
                   <SortHeader label="Inmueble" sortKey="inmueble" sort={sort} onSort={toggleSort} />
@@ -313,36 +297,45 @@ export function OportunidadesListPage() {
               </tr>
             </thead>
             <tbody>
-              {sortedRows.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className={styles.sinResultados}>No se encontraron oportunidades</td>
-                </tr>
+              {error ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <ErrorCarga titulo="No se pudo cargar la lista de oportunidades." mensaje={error} onReintentar={cargar} />
+                </FilaEstado>
+              ) : cargando ? (
+                <FilasCarga columnas={COLUMNAS} />
+              ) : sortedRows.length === 0 ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  {hayFiltros ? (
+                    <VacioSinResultados titulo="Ninguna oportunidad coincide con estos filtros" onLimpiar={limpiarFiltros} />
+                  ) : (
+                    <VacioSinDatos titulo="Todavía no hay oportunidades" texto="Aparecerán aquí cuando se sincronicen desde Zoho." />
+                  )}
+                </FilaEstado>
               ) : (
                 sortedRows.map((op) => (
-                  <tr key={op.id} className={styles.filaClicable} onClick={() => navigate(`/oportunidades/${op.id}`)}>
+                  <tr key={op.id} className={c.filaClicable} onClick={() => navigate(`/oportunidades/${op.id}`)}>
                     <td>
-                      <div className={styles.persona}>
-                        <span className={styles.avatar}>{iniciales(op.dealName)}</span>
-                        <span className={styles.personaTexto}>
-                          <span className={styles.nombreOportunidad}>{op.dealName}</span>
-                        </span>
+                      <div className={`${p.celda} ${c.celdaNombre}`} title={op.dealName}>
+                        <span className={p.avatar}>{iniciales(op.contactName || op.dealName)}</span>
+                        <span className={r.nombre}>{op.dealName}</span>
                       </div>
                     </td>
-                    <td><StageBadge stage={op.stage} /></td>
-                    <td>{op.referenciaRecaudo ? <span className={styles.refBadge}>{op.referenciaRecaudo}</span> : '—'}</td>
-                    <td>{op.inmueble?.label || 'Sin inmueble'}</td>
+                    <td>
+                      <EtapaCrm stage={op.stage} />
+                    </td>
+                    <td>{op.referenciaRecaudo ? <span className={c.ref}>{op.referenciaRecaudo}</span> : <span className={c.vacio}>—</span>}</td>
+                    <td className={c.nowrap}>{op.inmueble?.label || <span className={c.vacio}>Sin inmueble</span>}</td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
+        </div>
 
-          {meta.pagination && (
-            <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={setPagina} />
-          )}
-          </>
+        {!error && meta.pagination && meta.pagination.total > 0 && (
+          <Pagination page={pagina} pageSize={meta.pagination.limit} total={meta.pagination.total} onPageChange={setPagina} sustantivo="oportunidades" singular="oportunidad" />
         )}
-      </div>
+      </section>
     </div>
   );
 }

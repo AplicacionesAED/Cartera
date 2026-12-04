@@ -127,7 +127,8 @@ function drawEncabezadoContinuacion(doc, negocio, pageWidth, logoDataUrl) {
   doc.line(14, 15, pageWidth - 14, 15);
 }
 
-export async function exportarEstadoCuenta(negocio, datos) {
+// Arma el PDF sin descargarlo: la ficha del negocio lo muestra en una vista previa y descarga con `doc.save(filename)`.
+export async function generarEstadoCuenta(negocio, datos) {
   const { cuotas, resumen, movimientos, valorVenta } = datos;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -297,5 +298,10 @@ export async function exportarEstadoCuenta(negocio, datos) {
   });
 
   const filename = `Estado de Cuenta - ${negocio.referencia || 'negocio'}${nombrePrincipal ? ' - ' + nombrePrincipal : ''}.pdf`;
+  return { doc, filename };
+}
+
+export async function exportarEstadoCuenta(negocio, datos) {
+  const { doc, filename } = await generarEstadoCuenta(negocio, datos);
   doc.save(filename);
 }

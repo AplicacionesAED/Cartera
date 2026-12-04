@@ -1,0 +1,682 @@
+/* Piezas compartidas de las pantallas de Comercial (Oportunidades y Negocios, Baía Kristal y Oliv), rediseño 2026-12-03:
+   selector compacto "Etiqueta: valor" de selección múltiple, tarjetas con tabla a ras, cifras y
+   tablas de detalle. La base sale de Pagina.module.css y Registro.module.css; aquí solo lo propio de estas pantallas. */
+
+/* ---------- Selector compacto de selección múltiple ---------- */
+.filtro {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.filtroBoton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink-secondary);
+  cursor: pointer;
+}
+
+.filtroBoton:hover {
+  background: var(--color-surface);
+}
+
+.filtroBoton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.filtroActivo {
+  border-color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+}
+
+.filtroValor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.filtroBoton svg {
+  flex-shrink: 0;
+  color: var(--color-ink-muted);
+}
+
+.filtroPanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-floating);
+}
+
+.filtroBuscar {
+  height: 34px;
+  margin: 2px 2px 6px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.filtroOpciones {
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.filtroOpcion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.filtroOpcion:hover {
+  background: var(--color-surface);
+}
+
+.filtroOpcion input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.filtroNada {
+  padding: 8px;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.filtroQuitar {
+  margin-top: 4px;
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---------- Encabezado de las listas: subtítulo y estado de la sincronización ---------- */
+.subtituloAncho {
+  max-width: 680px;
+}
+
+.syncLinea {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.syncLinea strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.syncOk {
+  color: var(--color-success-ink);
+}
+
+.syncError {
+  color: var(--color-danger-ink);
+}
+
+.accionesAbajo {
+  align-self: flex-end;
+}
+
+.botonInterior {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Lista: cabecera con conteo, herramientas y celdas ---------- */
+.conteo {
+  font-size: 0.875rem;
+  color: var(--color-ink-secondary);
+}
+
+.herramientas {
+  padding-bottom: 16px;
+}
+
+.buscador {
+  flex: 1 1 300px;
+}
+
+.filaClicable {
+  cursor: pointer;
+}
+
+.ref {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.vacio {
+  color: var(--color-ink-muted);
+}
+
+.mas {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+  vertical-align: 1px;
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.monto {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Filas de esqueleto mientras carga una página de la lista. */
+.esqueleto {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-surface-sunken) 0%, var(--color-surface-hover) 50%, var(--color-surface-sunken) 100%);
+  background-size: 200% 100%;
+  animation: brillo 1.2s ease-in-out infinite;
+}
+
+@keyframes brillo {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+  }
+}
+
+/* Tarjetas de la lista en el celular (la tabla se oculta por debajo de 720 px). */
+.tarjetasMovil {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .tablaEscritorio {
+    display: none;
+  }
+
+  .tarjetasMovil {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 12px 12px;
+  }
+
+  .herramientas > label {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+
+.tarjetaMovil {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tarjetaMovilCabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tarjetaMovilTitulo {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.tarjetaMovilPie {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tarjetaMovilSaldo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+}
+
+.tarjetaMovilSaldo strong {
+  font-size: 0.9375rem;
+  color: var(--color-ink);
+}
+
+/* ---------- Franja de cifras ---------- */
+.cifraExito {
+  color: var(--color-success-ink);
+}
+
+.cifraPeligro {
+  color: var(--color-danger-ink);
+}
+
+.cifraAviso {
+  color: var(--color-warning-ink);
+}
+
+.notaPeligro {
+  color: var(--color-danger-ink);
+}
+
+.notaAviso {
+  color: var(--color-warning-ink);
+}
+
+/* ---------- Tarjetas del detalle (tabla a ras de los bordes) ---------- */
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  overflow: hidden;
+}
+
+.tarjetaCabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 14px 24px;
+}
+
+.tarjetaTitulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.tarjetaNota {
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.tarjetaCuerpo {
+  padding: 0 24px 20px;
+}
+
+.tarjetaPie {
+  margin: 0;
+  padding: 14px 24px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.enlace {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.enlace:hover {
+  text-decoration: underline;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.tabla th {
+  padding: 10px 12px;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabla td {
+  padding: 12px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.tabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tabla th:first-child,
+.tabla td:first-child {
+  padding-left: 24px;
+}
+
+.tabla th:last-child,
+.tabla td:last-child {
+  padding-right: 24px;
+}
+
+.tabla .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tabla .fuerte {
+  font-weight: 600;
+}
+
+.tablaScroll {
+  overflow-x: auto;
+}
+
+.secundario {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.textoExito {
+  color: var(--color-success-ink);
+}
+
+.textoAmbar {
+  color: var(--color-warning-ink);
+}
+
+.textoPeligro {
+  color: var(--color-danger-ink);
+}
+
+/* Datos de solo lectura "etiqueta — valor" con rayas, dentro de una tarjeta. */
+.datos {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 24px 8px;
+}
+
+.datos > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.datos > div:first-child {
+  border-top: 0;
+}
+
+.datos dt {
+  color: var(--color-ink-secondary);
+}
+
+.datos dd {
+  margin: 0;
+  text-align: right;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Detalle en dos columnas: contenido a la izquierda, datos clave a la derecha. */
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 426px);
+  gap: 20px;
+  align-items: start;
+}
+
+.columna {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+@media (max-width: 1000px) {
+  .columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.avisoInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-info-surface);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+}
+
+.avisoInfo svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-primary);
+}
+
+/* Personas (compradores) en una tarjeta. */
+.personas {
+  display: flex;
+  flex-direction: column;
+}
+
+.persona {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.persona:first-child {
+  border-top: 0;
+}
+
+.personaTexto {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.personaNombre {
+  font-weight: 500;
+}
+
+.personaPct {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filas que se despliegan (conciliación, pagos de Oliv). */
+.colChevron {
+  width: 36px;
+  padding-right: 0 !important;
+}
+
+.chevron {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--color-ink-muted);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.chevronAbierto {
+  transform: rotate(90deg);
+  background: var(--color-surface-sunken);
+}
+
+.filaAbierta td {
+  background: var(--color-surface);
+}
+
+.filaDetalle td {
+  padding-top: 4px;
+  background: var(--color-surface);
+}
+
+.detalleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 16px;
+}
+
+.detalleGrid dt {
+  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+}
+
+.detalleGrid dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* Renglón de total (Información financiera de Oliv): raya gruesa arriba. */
+.filaTotal td {
+  border-top: 2px solid var(--color-ink);
+  font-size: 1rem;
+}
+
+/* Encabezado de las listas: el texto ocupa lo que sobra y las acciones quedan a la derecha (abajo en pantallas angostas). */
+.cabeceraTexto {
+  flex: 1 1 420px;
+}
+
+/* Nombre largo de la oportunidad: una línea con puntos suspensivos. */
+.celdaNombre {
+  max-width: 380px;
+}
+
+.celdaNombre > span:last-child {
+  display: block;
+  min-width: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Pestañas de las fichas subrayadas (mockups de detalle): envuelven a components/ui/Tabs sin cambiarlo. */
+.pestanasLinea [role='tablist'] {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 28px;
+  width: 100%;
+  padding: 0 2px;
+  overflow-x: auto;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+}
+
+.pestanasLinea [role='tab'] {
+  flex-shrink: 0;
+  margin-bottom: -1px;
+  padding: 8px 0 10px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pestanasLinea [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--color-ink);
+  background: none;
+  box-shadow: none;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* Franja de cifras en el celular: una cifra por fila (los montos en pesos no caben de a dos). */
+@media (max-width: 560px) {
+  .cifras {
+    grid-template-columns: 1fr;
+  }
+}

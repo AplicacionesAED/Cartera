@@ -34,24 +34,30 @@
 // "Forma y propuesta de pago" sale de la cotización aceptada en Centro
 // Aplicaciones Comerciales (mismo dato y misma tabla que ya se muestra en
 // OlivOportunidadDetallePage.jsx).
+// Rediseño 2026-12-03 (mockup "NegocioDetalleOliv"): cabecera con "Estado de cuenta" (vista previa del PDF), Vinculados,
+// cifras y tres pestañas -- Resumen (plan de pagos, pagos, comprador, apartamento y estructura financiera), Conciliación y
+// Movimientos. Las secciones de antes siguen todas, en tarjetas.
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Briefcase, ChevronRight, FileDown } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
-import { Accordion } from '../../components/ui/Accordion.jsx';
+import { Button } from '../../components/ui/Button.jsx';
 import { Tabs } from '../../components/ui/Tabs.jsx';
-import { getNegocioOliv } from '../../api/oliv.js';
-import { exportarEstadoCuentaOliv } from './estadoCuentaPdfOliv.js';
+import { CabeceraFicha } from '../../components/ui/Ficha.jsx';
 import { Vinculados } from '../../components/Vinculados.jsx';
+import { CargaDetalle, ErrorCarga, RegistroNoEncontrado } from '../../components/estados/index.js';
+import { getNegocioOliv } from '../../api/oliv.js';
+import { generarEstadoCuentaOliv } from './estadoCuentaPdfOliv.js';
+import { EstadoCuentaDialogo } from '../negocios/EstadoCuentaDialogo.jsx';
 import { formatCOP, formatDate, formatDateTime } from '../../utils/format.js';
 import { formatCelda } from '../../utils/formatCelda.js';
-import styles from '../negocios/NegocioDetallePage.module.css';
-import { DetalleHero, HeroBadges, HeroBoton, HeroSaldo } from '../../components/layout/DetalleHero.jsx';
-import { Briefcase } from 'lucide-react';
+import { Cifras, DatosLista, EtapaCrm, TarjetaDetalle, iniciales } from '../negocios/PiezasComercial.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import c from '../negocios/PiezasComercial.module.css';
 
-function badgeConciliacion(c) {
-  if (c.atrasada) return { txt: 'Atrasada', variant: 'danger' };
-  if (c.estado === 'pagada') return { txt: 'Pagada', variant: 'success' };
-  if (c.estado === 'parcial') return { txt: 'Parcial', variant: 'warning' };
+function badgeConciliacion(q) {
+  if (q.atrasada) return { txt: 'Atrasada', variant: 'danger' };
+  if (q.estado === 'pagada') return { txt: 'Pagada', variant: 'success' };
+  if (q.estado === 'parcial') return { txt: 'Parcial', variant: 'warning' };
   return { txt: 'Pendiente', variant: 'neutral' };
 }
 
@@ -83,38 +89,20 @@ const CAMPOS_MONEDA = new Set(['valorComercial', 'valorM2', 'bono']);
 // explícito del usuario: "eso también lo muestres dentro del negocio en el
 // modulo de Negocios en la Info del apartamento" (mismos 3 campos pedidos
 // para el detalle de Oportunidad, ver OlivOportunidadDetallePage.jsx).
-function InfoApartamentoGrid({ inmueble, cotizacion }) {
-  const entries = CAMPOS_INMUEBLE.map(([key, label]) => [key, label, inmueble?.[key]]).filter(([, , v]) => v != null && v !== '');
-  const subInmuebles = [
+function InfoApartamento({ inmueble, cotizacion }) {
+  const filas = [
+    ...CAMPOS_INMUEBLE.map(([key, label]) => [label, inmueble?.[key] == null || inmueble[key] === '' ? null : CAMPOS_MONEDA.has(key) ? formatCOP(inmueble[key]) : String(inmueble[key])]),
     ['Parqueadero asignado', cotizacion?.parqueadero?.nombre],
     ['Depósito', cotizacion?.deposito?.nombre],
     ['Cuarto útil', cotizacion?.cuartoUtil?.nombre],
-  ].filter(([, v]) => v);
-
-  if (entries.length === 0 && subInmuebles.length === 0) return <p className={styles.sinDatosPad}>Sin datos del apartamento</p>;
-
+  ];
   return (
-    <div className={styles.seccionBody}>
-      <div className={styles.gridExpandido}>
-        {entries.map(([key, label, value]) => (
-          <div key={key}>
-            <p className={styles.miniLabel}>{label}</p>
-            <p className={styles.miniValor}>{CAMPOS_MONEDA.has(key) ? formatCOP(value) : String(value)}</p>
-          </div>
-        ))}
-        {subInmuebles.map(([label, value]) => (
-          <div key={label}>
-            <p className={styles.miniLabel}>{label}</p>
-            <p className={styles.miniValor}>{value}</p>
-          </div>
-        ))}
-      </div>
-      {inmueble?.planoLink && (
-        <p className={styles.aviso}>
-          <a href={inmueble.planoLink} target="_blank" rel="noreferrer" className={styles.link}>Ver plano</a>
-        </p>
-      )}
-    </div>
+    <TarjetaDetalle
+      titulo="Info del apartamento"
+      pie={inmueble?.planoLink ? <a href={inmueble.planoLink} target="_blank" rel="noreferrer" className={c.enlace}>Ver plano ›</a> : null}
+    >
+      <DatosLista filas={filas} vacio="Sin inmueble asociado." />
+    </TarjetaDetalle>
   );
 }
 
@@ -123,26 +111,20 @@ function InfoApartamentoGrid({ inmueble, cotizacion }) {
 // absoluto (pedido explícito del usuario, 2026-09-15: "esos movimientos no
 // debe importarlos... sacarlos de todo el sistema" -- antes se mostraba
 // aparte, informativo, sin sumarse a Aportes; ahora ni siquiera se guarda).
-function EstructuraFinancieraSection({ estructura }) {
-  if (!estructura) {
-    return <p className={styles.sinDatosPad}>Sin datos financieros -- este negocio todavía no tiene Referencia de Recaudo vinculada en HubSpot que cruce con un Excel de Encargos subido.</p>;
-  }
+function EstructuraFinanciera({ estructura }) {
   return (
-    <div className={styles.seccionBody}>
-      <div className={styles.gridExpandido}>
-        <div>
-          <p className={styles.miniLabel}>Aportes (abonado real)</p>
-          <p className={styles.miniValor}>{formatCOP(estructura.aportes)}</p>
-        </div>
-        {estructura.valorUnidadFiducia != null && (
-          <div>
-            <p className={styles.miniLabel}>Valor de la unidad (fiduciaria)</p>
-            <p className={styles.miniValor}>{formatCOP(estructura.valorUnidadFiducia)}</p>
-          </div>
-        )}
-      </div>
-      <p className={styles.aviso}>Datos del Excel de Encargos (Saldos Acumulados por Concepto y Unidad).</p>
-    </div>
+    <TarjetaDetalle titulo="Estructura financiera" pie={estructura ? 'Datos del Excel de Encargos (Saldos Acumulados por Concepto y Unidad).' : null}>
+      {estructura ? (
+        <DatosLista
+          filas={[
+            ['Aportes (abonado real)', formatCOP(estructura.aportes)],
+            ['Valor de la unidad (fiduciaria)', estructura.valorUnidadFiducia != null ? formatCOP(estructura.valorUnidadFiducia) : null],
+          ]}
+        />
+      ) : (
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin datos financieros: este negocio todavía no tiene Referencia de Recaudo vinculada en HubSpot que cruce con un Excel de Encargos subido.</p>
+      )}
+    </TarjetaDetalle>
   );
 }
 
@@ -162,32 +144,32 @@ function MovimientoRow({ m }) {
 
   return (
     <>
-      <tr className={styles.filaClicable} onClick={() => setExpanded((e) => !e)}>
-        <td className={styles.colChevron}>
-          <ChevronRight size={12} strokeWidth={2.5} className={`${styles.chevronRow} ${expanded ? styles.chevronRowOpen : ''}`} />
+      <tr className={`${c.filaClicable} ${expanded ? c.filaAbierta : ''}`} onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
+        <td className={c.colChevron}>
+          <span className={`${c.chevron} ${expanded ? c.chevronAbierto : ''}`}>
+            <ChevronRight size={14} aria-hidden="true" />
+          </span>
         </td>
-        <td className={styles.nowrap}>{m.fecha ? formatDate(m.fecha) : <span className={styles.vacio}>—</span>}</td>
-        <td>{m.concepto ?? <span className={styles.vacio}>—</span>}</td>
-        <td>{m.estado ?? <span className={styles.vacio}>—</span>}</td>
-        <td className={`${styles.right} ${styles.strong}`}>{m.valor != null ? formatCOP(m.valor) : <span className={styles.vacio}>—</span>}</td>
+        <td className={p.nowrap}>{m.fecha ? formatDate(m.fecha) : <span className={c.vacio}>—</span>}</td>
+        <td>{m.concepto ?? <span className={c.vacio}>—</span>}</td>
+        <td>{m.estado ?? <span className={c.vacio}>—</span>}</td>
+        <td className={`${c.num} ${c.fuerte}`}>{m.valor != null ? formatCOP(m.valor) : <span className={c.vacio}>—</span>}</td>
       </tr>
       {expanded && (
-        <tr className={styles.filaExpandida}>
-          <td colSpan={5}>
+        <tr className={c.filaDetalle}>
+          <td />
+          <td colSpan={4}>
             {campos.length === 0 ? (
-              <p className={styles.vacio}>Esta fila no trae ningún otro dato.</p>
+              <span className={c.vacio}>Esta fila no trae ningún otro dato.</span>
             ) : (
-              <div className={styles.gridExpandido}>
-                {campos.map((col) => {
-                  const display = formatCelda(col, detalle[col]);
-                  return (
-                    <div key={col}>
-                      <p className={styles.miniLabel}>{col}</p>
-                      <p className={styles.miniValor}>{display ?? <span className={styles.vacio}>—</span>}</p>
-                    </div>
-                  );
-                })}
-              </div>
+              <dl className={c.detalleGrid}>
+                {campos.map((col) => (
+                  <div key={col}>
+                    <dt>{col}</dt>
+                    <dd>{formatCelda(col, detalle[col]) ?? '—'}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
           </td>
         </tr>
@@ -196,28 +178,23 @@ function MovimientoRow({ m }) {
   );
 }
 
-function HistorialMovimientosSection({ movimientos }) {
-  if (!movimientos || movimientos.length === 0) {
-    return <p className={styles.sinDatosPad}>Sin movimientos registrados.</p>;
-  }
+function TablaMovimientos({ movimientos }) {
   return (
-    <div className={styles.seccionBody}>
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th className={styles.colChevron} />
-              <th>Fecha</th>
-              <th>Concepto</th>
-              <th>Estado</th>
-              <th className={styles.right}>Valor</th>
-            </tr>
-          </thead>
-          <tbody>
-            {movimientos.map((m) => <MovimientoRow key={m.id} m={m} />)}
-          </tbody>
-        </table>
-      </div>
+    <div className={c.tablaScroll}>
+      <table className={c.tabla}>
+        <thead>
+          <tr>
+            <th className={c.colChevron} aria-label="Desplegar" />
+            <th>Fecha</th>
+            <th>Concepto</th>
+            <th>Estado</th>
+            <th className={c.num}>Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          {movimientos.map((m) => <MovimientoRow key={m.id} m={m} />)}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -228,102 +205,83 @@ function HistorialMovimientosSection({ movimientos }) {
 // no sale vacía. Sigue siendo aproximada porque no sabemos EN QUÉ CUOTA
 // puntual cayó cada peso del Excel (solo el orden cronológico de los
 // pagos), no porque falte la fecha.
-function CuotaRow({ c }) {
-  const badge = badgeConciliacion(c);
+function CuotaRow({ q }) {
+  const badge = badgeConciliacion(q);
   return (
     <tr>
-      <td>{labelCuota(c.etiqueta)}</td>
-      <td className={styles.nowrap}>{c.fechaEstimada ? formatDate(c.fechaEstimada) : '—'}</td>
-      <td className={styles.nowrap}>{c.estado === 'pagada' && c.fechaCubierta ? formatDate(c.fechaCubierta) : '—'}</td>
-      <td className={`${styles.right} ${styles.strong}`}>{formatCOP(c.valorPlan)}</td>
-      <td className={styles.right}>
-        {c.cubierto > 0 ? <span className={c.estado === 'pagada' ? styles.textoExito : styles.textoAmbar}>{formatCOP(c.cubierto)}</span> : <span className={styles.vacio}>—</span>}
+      <td>{labelCuota(q.etiqueta)}</td>
+      <td className={p.nowrap}>{q.fechaEstimada ? formatDate(q.fechaEstimada) : '—'}</td>
+      <td className={p.nowrap}>{q.estado === 'pagada' && q.fechaCubierta ? formatDate(q.fechaCubierta) : '—'}</td>
+      <td className={c.num}>{formatCOP(q.valorPlan)}</td>
+      <td className={c.num}>
+        {q.cubierto > 0 ? <span className={q.estado === 'pagada' ? c.textoExito : c.textoAmbar}>{formatCOP(q.cubierto)}</span> : <span className={c.vacio}>—</span>}
       </td>
-      <td className={styles.right}>{formatCOP(c.valorPlan - c.cubierto)}</td>
-      <td className={styles.right}>
-        {c.atrasada && c.diasAtraso != null ? <span className={styles.textoPeligro}>{c.diasAtraso}</span> : <span className={styles.vacio}>—</span>}
+      <td className={c.num}>{formatCOP(q.valorPlan - q.cubierto)}</td>
+      <td className={c.num}>
+        {q.atrasada && q.diasAtraso != null ? <span className={`${c.textoPeligro} ${c.fuerte}`}>{q.diasAtraso}</span> : <span className={c.vacio}>—</span>}
       </td>
-      <td className={styles.right}><Badge variant={badge.variant}>{badge.txt}</Badge></td>
+      <td className={c.num}>
+        <Badge variant={badge.variant}>{badge.txt}</Badge>
+      </td>
     </tr>
   );
 }
 
-function ConciliacionSection({ conciliacion }) {
+function Conciliacion({ conciliacion }) {
   if (!conciliacion) {
-    return <p className={styles.sinDatosPad}>Sin plan de pagos o sin movimientos vinculados a este negocio.</p>;
+    return (
+      <TarjetaDetalle titulo="Cuota a cuota">
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin plan de pagos o sin movimientos vinculados a este negocio.</p>
+      </TarjetaDetalle>
+    );
   }
   const { cuotas, resumen } = conciliacion;
   return (
-    <div className={styles.seccionBody}>
-      <div className={styles.kpiGrid}>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Total plan</p>
-          <p className={styles.kpiValor}>{formatCOP(resumen.totalPlan)}</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Total pagado</p>
-          <p className={`${styles.kpiValor} ${styles.textoExito}`}>
-            {formatCOP(resumen.totalPagado)} <span className={styles.kpiPorcentaje}>({resumen.porcentaje}%)</span>
-          </p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Cuotas pagadas</p>
-          <p className={styles.kpiValor}>{resumen.cuotasPagadas}/{resumen.totalCuotas}</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>En mora</p>
-          {resumen.cuotasEnMora > 0 ? (
-            <p className={`${styles.kpiValor} ${styles.textoPeligro}`}>
-              {resumen.cuotasEnMora} {resumen.cuotasEnMora === 1 ? 'cuota' : 'cuotas'}
-              <span className={styles.kpiSub}>{formatCOP(resumen.montoEnMora)}</span>
-              <span className={styles.kpiSub}>{resumen.maxDiasAtraso} días</span>
-            </p>
-          ) : (
-            <p className={styles.kpiValorVacio}>—</p>
-          )}
-        </div>
-      </div>
-
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
+    <TarjetaDetalle
+      titulo="Cuota a cuota"
+      nota={`${cuotas.length} cuotas · cotización aceptada${resumen.saldoAFavor > 0 ? ` · saldo a favor ${formatCOP(resumen.saldoAFavor)}` : ''}`}
+      pie='* Conciliación aproximada: cada pago se aplica en orden cronológico (según la fecha del Excel que lo trajo) contra el plan de pagos de la cotización aceptada -- las cuotas pagadas/atrasadas y su "Fecha de pago" son un buen estimado, pero no sabemos en qué cuota puntual cayó cada peso del Excel. No representa un estado de cuenta oficial.'
+    >
+      <div className={c.tablaScroll}>
+        <table className={c.tabla}>
           <thead>
             <tr>
               <th>Cuota</th>
               <th>Fecha esperada</th>
               <th>Fecha de pago</th>
-              <th className={styles.right}>Valor de la cuota</th>
-              <th className={styles.right}>Valor pagado</th>
-              <th className={styles.right}>Diferencia</th>
-              <th className={styles.right}>Días de atraso</th>
-              <th className={styles.right}>Estado</th>
+              <th className={c.num}>Valor de la cuota</th>
+              <th className={c.num}>Valor pagado</th>
+              <th className={c.num}>Diferencia</th>
+              <th className={c.num}>Días de atraso</th>
+              <th className={c.num}>Estado</th>
             </tr>
           </thead>
           <tbody>
-            {cuotas.map((c, i) => <CuotaRow key={i} c={c} />)}
+            {cuotas.map((q, i) => <CuotaRow key={i} q={q} />)}
           </tbody>
         </table>
       </div>
-
-      {resumen.saldoAFavor > 0 && <p className={styles.saldoAFavor}>Saldo a favor: {formatCOP(resumen.saldoAFavor)}</p>}
-
-      <p className={styles.aviso}>
-        * Conciliación aproximada: cada pago se aplica en orden cronológico (según la fecha del Excel que lo trajo) contra el plan de pagos de la cotización aceptada -- las cuotas pagadas/atrasadas y su "Fecha de pago" son un buen estimado, pero no sabemos en qué cuota puntual cayó cada peso del Excel. No representa un estado de cuenta oficial.
-      </p>
-    </div>
+    </TarjetaDetalle>
   );
 }
 
-function PlanDePagosOliv({ cotizacion }) {
-  if (!cotizacion?.planDePago) return <p className={styles.sinDatosPad}>Sin cotización aceptada.</p>;
+function PlanDePagos({ cotizacion }) {
+  if (!cotizacion?.planDePago) {
+    return (
+      <TarjetaDetalle titulo="Plan de pagos" nota="Cotización aceptada">
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin cotización aceptada.</p>
+      </TarjetaDetalle>
+    );
+  }
   return (
-    <div className={styles.seccionBody}>
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
+    <TarjetaDetalle titulo="Plan de pagos" nota="Cotización aceptada" pie={`Cotización aceptada · Unidad ${cotizacion.unitCode} · ${formatDateTime(cotizacion.createdAt)}`}>
+      <div className={c.tablaScroll}>
+        <table className={c.tabla}>
           <thead>
             <tr>
               <th>Concepto</th>
               <th>Fecha</th>
-              <th className={styles.right}>Valor</th>
+              <th className={c.num}>Valor</th>
             </tr>
           </thead>
           <tbody>
@@ -331,16 +289,13 @@ function PlanDePagosOliv({ cotizacion }) {
               <tr key={cuota.numero}>
                 <td>{cuota.concepto}</td>
                 <td>{cuota.fecha_estimada ? formatDate(cuota.fecha_estimada) : '—'}</td>
-                <td className={`${styles.right} ${styles.strong}`}>{formatCOP(cuota.valor)}</td>
+                <td className={`${c.num} ${c.fuerte}`}>{formatCOP(cuota.valor)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className={styles.aviso}>
-        Cotización aceptada · Unidad {cotizacion.unitCode} · {formatDateTime(cotizacion.createdAt)}
-      </p>
-    </div>
+    </TarjetaDetalle>
   );
 }
 
@@ -349,143 +304,148 @@ export function OlivNegocioDetalleContenido({ id }) {
   const [negocio, setNegocio] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [exportando, setExportando] = useState(false);
+  const [intento, setIntento] = useState(0);
+  const [vistaPrevia, setVistaPrevia] = useState(false);
 
   useEffect(() => {
     setLoading(true);
     setError(null);
     getNegocioOliv(id)
       .then((res) => setNegocio(res.data))
-      .catch((err) => setError(err.message))
+      .catch((err) => setError(err))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, intento]);
+
+  if (loading) return <CargaDetalle />;
+  if (error?.status === 404 || error?.status === 400 || (!error && !negocio)) {
+    return (
+      <RegistroNoEncontrado
+        titulo="No encontramos este negocio"
+        texto="El enlace puede estar incompleto o el negocio ya no está en HubSpot. Búscalo en la lista por unidad, referencia o comprador."
+        volverA="/oliv/negocios"
+        textoVolver="Volver a Negocios"
+      />
+    );
+  }
+  if (error) return <ErrorCarga titulo="No se pudo cargar el negocio." mensaje={error.message} onReintentar={() => setIntento((i) => i + 1)} />;
 
   // A diferencia de Baía Kristal (`obtenerConciliacionCompleta`, que hace
   // fetch aparte), acá `negocio.conciliacion`/`historialMovimientos` ya
   // vienen completos en la misma respuesta que cargó la pantalla -- el PDF
   // solo dibuja con lo que ya está en memoria, sin pedir nada más.
-  async function handleExportarEstadoCuenta() {
-    if (!negocio || exportando) return;
-    if (!negocio.conciliacion) {
-      window.alert('Este negocio no tiene un plan de pagos registrado -- no se puede generar el estado de cuenta.');
-      return;
-    }
-    setExportando(true);
-    try {
-      await exportarEstadoCuentaOliv(negocio);
-    } catch (err) {
-      window.alert(`Error generando el estado de cuenta: ${err.message}`);
-    } finally {
-      setExportando(false);
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className={styles.centrado}>
-        <p className={styles.cargando}>Cargando…</p>
-      </div>
-    );
-  }
-  if (error || !negocio) {
-    return (
-      <div className={styles.centrado}>
-        <p className={styles.error}>{error || 'Negocio no encontrado'}</p>
-      </div>
-    );
-  }
-
-  const saldoFmt = negocio.totalAbonado != null ? formatCOP(negocio.totalAbonado) : null;
+  const resumen = negocio.conciliacion?.resumen;
+  const movimientos = negocio.historialMovimientos ?? [];
+  const meta = [negocio.proyecto, negocio.inmueble?.codigoUnidad && `Unidad ${negocio.inmueble.codigoUnidad}`, negocio.inmueble?.torre && `Torre ${negocio.inmueble.torre}`, `${negocio.totalMovimientos} movimientos`]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <div className={styles.detalle}>
-      <DetalleHero
-        icon={Briefcase}
-        titulo={negocio.referencia || '—'}
-        subtitulo={negocio.proyecto || 'Referencia'}
-        meta={`${negocio.totalMovimientos} movimientos`}
-      >
-        <HeroBadges>
-          {negocio.estado && <Badge variant="neutral">{negocio.estado}</Badge>}
-          {!negocio.tieneNegocio && <Badge variant="neutral">Sin negocio</Badge>}
-          {negocio.conciliacion && (
-            <HeroBoton onClick={handleExportarEstadoCuenta} disabled={exportando} title="Exportar estado de cuenta (PDF)">
-              {exportando ? 'Generando…' : 'Estado de cuenta'}
-            </HeroBoton>
-          )}
-        </HeroBadges>
-        <HeroSaldo valor={saldoFmt ?? '—'} />
-      </DetalleHero>
+    <>
+      <CabeceraFicha
+        cuadrado
+        iniciales={<Briefcase size={24} aria-hidden="true" />}
+        titulo={negocio.referencia ? `Ref. ${negocio.referencia}` : '—'}
+        pildora={
+          <span className={c.badges}>
+            {negocio.estado && <EtapaCrm stage={negocio.estado} />}
+            {!negocio.tieneNegocio && <Badge variant="neutral">Sin negocio</Badge>}
+          </span>
+        }
+        meta={meta}
+        lado={
+          negocio.conciliacion && (
+            <Button variant="secondary" onClick={() => setVistaPrevia(true)}>
+              <span className={c.botonInterior}>
+                <FileDown size={16} aria-hidden="true" />
+                Estado de cuenta
+              </span>
+            </Button>
+          )
+        }
+      />
 
       <Vinculados proyecto="oliv" tipo="negocio" id={id} />
 
+      <Cifras
+        etiqueta="Cifras del negocio"
+        items={[
+          { label: 'Total abonado', valor: negocio.totalAbonado != null ? formatCOP(negocio.totalAbonado) : '—', tono: 'exito', nota: 'Aportes del Excel de Encargos' },
+          { label: 'Total plan', valor: resumen ? formatCOP(resumen.totalPlan) : '—', nota: resumen ? 'Cotización aceptada' : 'Sin cotización aceptada' },
+          { label: 'Cuotas pagadas', valor: resumen ? `${resumen.cuotasPagadas} de ${resumen.totalCuotas}` : '—', nota: resumen ? `${resumen.porcentaje} % del plan` : null },
+          resumen?.cuotasEnMora > 0
+            ? { label: 'En mora', valor: formatCOP(resumen.montoEnMora), tono: 'peligro', tonoNota: 'peligro', nota: `${resumen.cuotasEnMora} ${resumen.cuotasEnMora === 1 ? 'cuota' : 'cuotas'} · hasta ${resumen.maxDiasAtraso} días` }
+            : { label: 'En mora', valor: '—', nota: resumen ? 'Ninguna cuota vencida' : null },
+        ]}
+      />
+
+      <div className={c.pestanasLinea}>
       <Tabs
         ariaLabel="Secciones del negocio"
         value={tab}
         onChange={setTab}
         tabs={[
           { key: 'resumen', label: 'Resumen' },
-          { key: 'financiero', label: 'Financiero' },
           { key: 'conciliacion', label: 'Conciliación' },
           { key: 'movimientos', label: 'Movimientos', badge: negocio.totalMovimientos },
         ]}
       />
+      </div>
 
       {tab === 'resumen' && (
-        <>
-      <Accordion collapsible={false} title="Comprador" badge={negocio.comprador?.nombre ? 1 : 0}>
-        {negocio.comprador?.nombre ? (
-          <div className={styles.listaCompradores}>
-            <div className={styles.filaComprador}>
-              <div className={styles.avatar}>{negocio.comprador.nombre.charAt(0).toUpperCase()}</div>
-              <div className={styles.compradorInfo}>
-                <p className={styles.compradorNombre}>{negocio.comprador.nombre}</p>
-                {negocio.comprador.cedula && <p className={styles.mutedSmall}>C.C. {negocio.comprador.cedula}</p>}
-                {negocio.comprador.email && <p className={styles.mutedSmall}>{negocio.comprador.email}</p>}
-                {negocio.comprador.telefono && <p className={styles.mutedSmall}>{negocio.comprador.telefono}</p>}
-              </div>
-            </div>
+        <div className={c.columnas}>
+          <div className={c.columna}>
+            <PlanDePagos cotizacion={negocio.cotizacionAceptada} />
+            <TarjetaDetalle
+              titulo="Pagos"
+              nota="Excel de Encargos"
+              pie={movimientos.length > 4 ? <button type="button" className={c.enlace} onClick={() => setTab('movimientos')}>Ver los {movimientos.length} movimientos ›</button> : null}
+            >
+              {movimientos.length === 0 ? <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin movimientos registrados.</p> : <TablaMovimientos movimientos={movimientos.slice(0, 4)} />}
+            </TarjetaDetalle>
           </div>
-        ) : (
-          <p className={styles.sinDatosPad}>Sin comprador registrado</p>
-        )}
-      </Accordion>
-      <Accordion collapsible={false} title="Info del apartamento" badge={negocio.inmueble || negocio.cotizacionAceptada ? 1 : 0}>
-        {negocio.inmueble || negocio.cotizacionAceptada ? (
-          <InfoApartamentoGrid inmueble={negocio.inmueble} cotizacion={negocio.cotizacionAceptada} />
-        ) : (
-          <p className={styles.sinDatosPad}>Sin inmueble asociado</p>
-        )}
-      </Accordion>
-        </>
+          <div className={c.columna}>
+            <TarjetaDetalle titulo="Comprador">
+              {negocio.comprador?.nombre ? (
+                <div className={c.personas}>
+                  <div className={c.persona}>
+                    <span className={p.avatar}>{iniciales(negocio.comprador.nombre)}</span>
+                    <span className={c.personaTexto}>
+                      <span className={c.personaNombre}>{negocio.comprador.nombre}</span>
+                      {negocio.comprador.cedula && <span className={c.secundario}>C.C. {negocio.comprador.cedula}</span>}
+                      {negocio.comprador.email && <a href={`mailto:${negocio.comprador.email}`} className={c.enlace}>{negocio.comprador.email}</a>}
+                      {negocio.comprador.telefono && <span className={c.secundario}>{negocio.comprador.telefono}</span>}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin comprador registrado.</p>
+              )}
+            </TarjetaDetalle>
+            <InfoApartamento inmueble={negocio.inmueble} cotizacion={negocio.cotizacionAceptada} />
+            <EstructuraFinanciera estructura={negocio.estructuraFinanciera} />
+          </div>
+        </div>
       )}
 
-      {tab === 'financiero' && (
-        <>
-      <Accordion collapsible={false} title="Estructura financiera y abonos" badge={negocio.estructuraFinanciera ? 1 : 0}>
-        <EstructuraFinancieraSection estructura={negocio.estructuraFinanciera} />
-      </Accordion>
-      <Accordion collapsible={false} title="Forma y propuesta de pago">
-        <PlanDePagosOliv cotizacion={negocio.cotizacionAceptada} />
-      </Accordion>
-        </>
-      )}
-
-      {tab === 'conciliacion' && (
-        <>
-      <Accordion collapsible={false} title="Conciliación">
-        <ConciliacionSection conciliacion={negocio.conciliacion} />
-      </Accordion>
-        </>
-      )}
+      {tab === 'conciliacion' && <Conciliacion conciliacion={negocio.conciliacion} />}
 
       {tab === 'movimientos' && (
-        <>
-      <Accordion collapsible={false} title="Historial de movimientos" badge={negocio.totalMovimientos}>
-        <HistorialMovimientosSection movimientos={negocio.historialMovimientos} />
-      </Accordion>
-        </>
+        <TarjetaDetalle titulo="Historial de movimientos" nota="Excel de Encargos">
+          {movimientos.length === 0 ? <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin movimientos registrados.</p> : <TablaMovimientos movimientos={movimientos} />}
+        </TarjetaDetalle>
       )}
-    </div>
+
+      {vistaPrevia && (
+        <EstadoCuentaDialogo
+          generar={() => generarEstadoCuentaOliv(negocio)}
+          fechaCorte={null}
+          paginas={[
+            ['Página 1 · Resumen y plan de pagos', `Datos del negocio y del comprador, valor consignado, pendiente y vencido, y las ${negocio.conciliacion.cuotas.length} cuotas con su estado.`],
+            ['Detalle de aportes', 'Cada aporte del Excel de Encargos con su fecha, concepto y valor, y el total.'],
+          ]}
+          onCerrar={() => setVistaPrevia(false)}
+        />
+      )}
+    </>
   );
 }

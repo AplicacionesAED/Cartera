@@ -17,7 +17,7 @@ const NegocioMovimiento = require('./baiaNegocioMovimiento.model');
 const { lista } = require('../../../utils/filtros');
 const { PROYECTO_TORRE_EXCLUIDOS, proyectosTorreDeFiltros, valoresProyectoTorre, compararEtapas, esFrenteSeleccionable, parseProyectoTorre, formatearProyectoTorre, obtenerEtapaTorre, parsePisoNumero, nomenclaturaCompleta, nomenclaturaCompletaSQL } = require('../baiaInventario/baiaInventarioTorres.service');
 const { elegirOportunidadVigente } = require('../../../config/estadosOportunidad');
-const { expandirEstadosFiltro, opcionesEstadoVisibles } = require('../../../config/estadosVisibles');
+const { expandirEstadosFiltro, opcionesEstadoVisibles, estadoVisible } = require('../../../config/estadosVisibles');
 const Oportunidad = require('../baiaOportunidad/baiaOportunidad.model');
 
 const { PRIORIDAD_ESTADO_SQL } = require('../baiaVinculo/baiaVinculoResolver');
@@ -135,10 +135,14 @@ async function list({ search, estado, etapa, frente, torre, vinculacion, page = 
   const bind = [[...PROYECTO_TORRE_EXCLUIDOS], PATRON_NOMBRE_EXCLUIDO];
   const { whereSQL, idx } = await construirFiltroCombinado({ search, estado, etapa, frente, torre, vinculacion, valores, bind });
 
+  // Contador de cada pestaña de estado: los mismos filtros, sin el de estado.
+  const bindSinEstado = [[...PROYECTO_TORRE_EXCLUIDOS], PATRON_NOMBRE_EXCLUIDO];
+  const { whereSQL: whereSinEstado } = await construirFiltroCombinado({ search, etapa, frente, torre, vinculacion, valores, bind: bindSinEstado });
+
   const pageNum = Math.max(1, Number(page) || 1);
   const limitNum = Math.min(9999, Math.max(1, Number(limit) || 50));
 
-  const [totalRows, filas, estadosRaw] = await Promise.all([
+  const [totalRows, filas, estadosRaw, porEstadoRaw] = await Promise.all([
     sequelize.query(`${BASE_CTE} SELECT COUNT(*)::int AS total FROM combinado c ${whereSQL}`, { bind, type: QueryTypes.SELECT }),
     sequelize.query(
       `${BASE_CTE}
@@ -156,8 +160,17 @@ async function list({ search, estado, etapa, frente, torre, vinculacion, page = 
       { bind: [...bind, limitNum, (pageNum - 1) * limitNum], type: QueryTypes.SELECT }
     ),
     sequelize.query(`SELECT DISTINCT estado FROM negocios WHERE estado IS NOT NULL ORDER BY estado ASC`, { type: QueryTypes.SELECT }),
+    sequelize.query(`${BASE_CTE} SELECT c.estado, COUNT(*)::int AS total FROM combinado c ${whereSinEstado} GROUP BY c.estado`, { bind: bindSinEstado, type: QueryTypes.SELECT }),
   ]);
   const total = totalRows[0]?.total ?? 0;
+  // Agrupados como se ven en la lista (PROMETIDO, OPCIONADO... cuentan como VENDIDO); `todos` = sin filtro de estado.
+  const conteosEstado = { todos: 0 };
+  for (const r of porEstadoRaw) {
+    conteosEstado.todos += r.total;
+    if (!r.estado) continue;
+    const visible = estadoVisible(r.estado);
+    conteosEstado[visible] = (conteosEstado[visible] ?? 0) + r.total;
+  }
 
   const data = filas.map((f) => {
     const info = parseProyectoTorre(f.inventario_datos?.Proyecto_Torre);
@@ -180,6 +193,7 @@ async function list({ search, estado, etapa, frente, torre, vinculacion, page = 
   return {
     data,
     total,
+    conteosEstado,
     ...(estadosRaw ? { estados: opcionesEstadoVisibles(estadosRaw.map((e) => e.estado).filter(Boolean)) } : {}),
     etapasDisponibles: [...valores.porEtapa.keys(), SIN_PROYECTO].sort(compararEtapas),
     frentesDisponibles: [...valores.porFrente.keys()].filter(esFrenteSeleccionable).sort(),

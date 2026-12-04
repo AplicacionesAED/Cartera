@@ -4,32 +4,37 @@
 // completo a la derecha, igual que zoho-payment-tracker/frontend/src/pages/Negocios.jsx).
 // Recibe `id` como prop en vez de leerlo de useParams -- se usa tanto desde
 // la ruta `/negocios/:id` como desde la selección dentro de `/negocios`.
+// Rediseño 2026-12-03 (mockups "NegocioDetalle", "NegocioConciliacion", "NegocioEstadoCuenta" y "MovilNegocioDetalle"):
+// cabecera con "Estado de cuenta" (vista previa del PDF antes de descargar), Vinculados, cifras de la conciliación y tres
+// pestañas -- Resumen (plan de pagos agrupado, pagos, saldo, compradores, apartamento y estructura financiera), Conciliación
+// (cuota a cuota) y Movimientos.
 import { useEffect, useState, useCallback } from 'react';
+import { Briefcase, ChevronRight, FileDown, RefreshCw } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
-import { Accordion } from '../../components/ui/Accordion.jsx';
+import { Button } from '../../components/ui/Button.jsx';
 import { Tabs } from '../../components/ui/Tabs.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
-import { ListaInfo, ListaFinanciera } from '../../components/ui/DatosFinancieros.jsx';
+import { Vinculados } from '../../components/Vinculados.jsx';
+import { CabeceraFicha } from '../../components/ui/Ficha.jsx';
+import { CargaDetalle, ErrorCarga, RegistroNoEncontrado } from '../../components/estados/index.js';
 import { getNegocio, getMovimientosNegocio } from '../../api/negocios.js';
+import { refrescarSubformsOportunidad } from '../../api/oportunidades.js';
 import { MovimientosTabla } from '../fiducia/MovimientosTabla.jsx';
 import { ResumenMovimientos } from './ResumenMovimientos.jsx';
 import { ConciliacionSinPlan } from './ConciliacionSinPlan.jsx';
-import base from './NegociosPage.module.css';
-import { getSubformsOportunidad, refrescarSubformsOportunidad } from '../../api/oportunidades.js';
-import { Button } from '../../components/ui/Button.jsx';
 import { filtrarDatosResumen } from '../../utils/columnasExcluidas.js';
 import { ordenarFinanciero } from '../../utils/ordenColumnas.js';
-import { EstadoFiduciaBadge } from '../../components/ui/EstadoFiduciaBadge.jsx';
-import { addFechaEstimada, formatFechaUTC } from '../../utils/planDePagos.js';
+import { formatFechaUTC } from '../../utils/planDePagos.js';
 import { obtenerProyecto, desglosarPiso } from '../../utils/proyectos.js';
 import { separarUnidadesAdicionales } from '../../utils/unidadesAdicionales.js';
-import { obtenerConciliacionCompleta } from './obtenerConciliacionCompleta.js';
-import { exportarEstadoCuenta } from './estadoCuentaPdf.js';
-import { Vinculados } from '../../components/Vinculados.jsx';
+import { obtenerConciliacionCompleta, resolverValorVenta } from './obtenerConciliacionCompleta.js';
+import { generarEstadoCuenta } from './estadoCuentaPdf.js';
+import { EstadoCuentaDialogo } from './EstadoCuentaDialogo.jsx';
 import { formatExcelDate } from '../../utils/format.js';
-import styles from './NegocioDetallePage.module.css';
-import { DetalleHero, HeroBadges, HeroBoton, HeroSaldo } from '../../components/layout/DetalleHero.jsx';
-import { Briefcase } from 'lucide-react';
+import { Cifras, DatosLista, EstadoNegocio, TarjetaDetalle, iniciales } from './PiezasComercial.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import c from './PiezasComercial.module.css';
+import s from './NegocioDetalle.module.css';
 
 // ── Helpers de presentación (idénticos a Negocios.jsx del legado) ──────────
 
@@ -123,69 +128,23 @@ function labelCuota(etiqueta) {
   return /^\d+$/.test(etiqueta) ? `Cuota ${etiqueta}` : etiqueta;
 }
 
-function parseAmt(v) {
-  if (v == null || v === '') return NaN;
-  if (typeof v === 'number') return v;
-  const s = String(v).trim();
-  if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(s)) return NaN;
-  return parseFloat(s.replace(/[^0-9-]/g, ''));
-}
-
 function limpiarNombreComprador(nombre) {
   return String(nombre || '').replace(/^\|+\s*/, '').replace(/^\d+\s+/, '').replace(/\s*\(\d+\.?\d*%\)\s*$/, '');
 }
 
-// ── Forma de pago desde la oportunidad de Zoho vinculada ────────────────────
+const fechaUTC = (f) => (f ? formatFechaUTC(new Date(f)) : '—');
 
-function PlanSubTable({ rows }) {
-  if (!rows || rows.length === 0) {
-    return <p className={styles.sinDatos}>Sin datos</p>;
-  }
-  const SKIP = ['id', 'Created_Time', 'Modified_Time', '$line_tax', '$permissions', 'Owner'];
-  const keys = [...new Set(rows.flatMap(Object.keys))].filter((k) => !SKIP.includes(k));
-  const toLabel = (k) => k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-  const moneyKeys = keys.filter((k) => rows.some((row) => { const n = parseAmt(row[k]); return !isNaN(n) && n >= 1000; }));
-  const visibleRows = moneyKeys.length === 0
-    ? rows
-    : rows.filter((row) => moneyKeys.some((k) => { const n = parseAmt(row[k]); return !isNaN(n) && n !== 0; }));
-
-  if (visibleRows.length === 0) {
-    return <p className={styles.sinDatos}>Sin datos</p>;
-  }
-
-  return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            {keys.map((k) => <th key={k}>{toLabel(k)}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {visibleRows.map((r, i) => (
-            <tr key={i}>
-              {keys.map((k) => {
-                const v = r[k];
-                let d = '—';
-                if (v != null && v !== '') {
-                  if (typeof v === 'object') d = v.name || v.display_value || JSON.stringify(v);
-                  else if (typeof v === 'number') d = formatCOP(v) ?? String(v);
-                  else d = String(v);
-                }
-                return <td key={k}>{d}</td>;
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+// Estado de un grupo de cuotas (la cuota inicial agrupada): atrasada si alguna lo está, pagada si todas, parcial si hay algo.
+function estadoGrupo(cuotas) {
+  if (cuotas.some((q) => q.atrasada)) return badgeConciliacion({ atrasada: true });
+  if (cuotas.every((q) => q.estado === 'pagada')) return badgeConciliacion({ estado: 'pagada' });
+  if (cuotas.some((q) => q.cubierto > 0)) return badgeConciliacion({ estado: 'parcial' });
+  return badgeConciliacion({});
 }
 
-function PlanDePagosZoho({ oportunidad }) {
-  const [subforms, setSubforms] = useState(null);
-  const [loading, setLoading] = useState(true);
+// ── Resumen: plan de pagos agrupado (separación, cuota inicial, saldo contraentrega) ──
+
+function PlanDePagos({ conciliacion, oportunidad, onActualizado, onVerConciliacion }) {
   const [actualizando, setActualizando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
 
@@ -193,8 +152,8 @@ function PlanDePagosZoho({ oportunidad }) {
     setActualizando(true);
     setMensaje(null);
     try {
-      const res = await refrescarSubformsOportunidad(oportunidad.id);
-      setSubforms(res.data || { formaPago: [], propuestaPago: [] });
+      await refrescarSubformsOportunidad(oportunidad.id);
+      await onActualizado();
       setMensaje({ ok: true, texto: 'Plan de pagos actualizado desde Zoho.' });
     } catch (err) {
       setMensaje({ ok: false, texto: err.message || 'No se pudo actualizar desde Zoho.' });
@@ -203,165 +162,277 @@ function PlanDePagosZoho({ oportunidad }) {
     }
   }
 
-  const botonActualizar = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+  const accion = oportunidad && (
+    <>
+      {mensaje && <span className={mensaje.ok ? c.textoExito : c.textoPeligro}>{mensaje.texto}</span>}
       <Button variant="secondary" onClick={actualizarDesdeZoho} disabled={actualizando}>
-        {actualizando ? 'Actualizando…' : 'Actualizar desde Zoho'}
+        <span className={c.botonInterior}>
+          <RefreshCw size={14} aria-hidden="true" />
+          {actualizando ? 'Actualizando…' : 'Actualizar desde Zoho'}
+        </span>
       </Button>
-      {mensaje && <span style={{ fontSize: 'var(--text-data-size)', color: mensaje.ok ? 'var(--color-success, #15803d)' : 'var(--color-danger, #b91c1c)' }}>{mensaje.texto}</span>}
-    </div>
+    </>
   );
 
-  useEffect(() => {
-    let alive = true;
-    getSubformsOportunidad(oportunidad.id)
-      .then((res) => { if (alive) setSubforms(res.data || { formaPago: [], propuestaPago: [] }); })
-      .catch(() => { if (alive) setSubforms({ formaPago: [], propuestaPago: [] }); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [oportunidad.id]);
-
-  if (loading) return <p className={styles.cargando}>Cargando…</p>;
-
-  const forma = addFechaEstimada(subforms?.formaPago || [], oportunidad.fechaInicioPlanPagos);
-  const propuesta = addFechaEstimada(subforms?.propuestaPago || [], oportunidad.fechaInicioPlanPagos);
-  const tieneFechas = (rows) => rows.some((r) => 'Fecha estimada' in r);
-
-  if (forma.length === 0 && propuesta.length === 0) {
+  if (!conciliacion) {
     return (
-      <div className={styles.seccionBody}>
-        {botonActualizar}
-        <p className={styles.sinDatosPad}>Sin forma ni propuesta de pago registradas</p>
-      </div>
+      <TarjetaDetalle titulo="Plan de pagos" accion={accion}>
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Cargando el plan de pagos…</p>
+      </TarjetaDetalle>
+    );
+  }
+  if (!conciliacion.resumen) {
+    return (
+      <TarjetaDetalle titulo="Plan de pagos" accion={accion}>
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>
+          {oportunidad ? 'La oportunidad vinculada no tiene plan de pagos registrado.' : 'Este negocio no tiene una oportunidad de Zoho vinculada, así que no hay plan de pagos.'}{' '}
+          <button type="button" className={c.enlace} onClick={onVerConciliacion}>Ver lo que trae la fiducia ›</button>
+        </p>
+      </TarjetaDetalle>
     );
   }
 
-  const aviso = (
-    <p className={styles.aviso}>* Fechas estimadas con periodicidad mensual desde la fecha de separación. No representan fechas contractuales.</p>
-  );
+  const { cuotas, resumen } = conciliacion;
+  const separacion = /separ/i.test(cuotas[0]?.etiqueta ?? '') ? cuotas[0] : null;
+  const saldo = cuotas.length > 1 ? cuotas[cuotas.length - 1] : null;
+  const iniciales_ = cuotas.slice(separacion ? 1 : 0, saldo ? -1 : undefined);
+  const valoresIguales = iniciales_.length > 0 && iniciales_.every((q) => Math.abs(q.valorPlan - iniciales_[0].valorPlan) < 1);
+  const filas = [
+    separacion && { concepto: 'Separación', fecha: fechaUTC(separacion.fechaEstimada), valor: separacion.valorPlan, badge: badgeConciliacion(separacion) },
+    iniciales_.length > 0 && {
+      concepto: `Cuota inicial`,
+      sub: `${iniciales_.length} ${iniciales_.length === 1 ? 'cuota' : 'cuotas'}${valoresIguales ? ` de ${formatCOP(iniciales_[0].valorPlan)}` : ''}`,
+      fecha: iniciales_.length === 1 ? fechaUTC(iniciales_[0].fechaEstimada) : `${fechaUTC(iniciales_[0].fechaEstimada)} – ${fechaUTC(iniciales_[iniciales_.length - 1].fechaEstimada)}`,
+      valor: iniciales_.reduce((sum, q) => sum + q.valorPlan, 0),
+      badge: estadoGrupo(iniciales_),
+    },
+    saldo && { concepto: 'Saldo contraentrega', fecha: fechaUTC(saldo.fechaEstimada), valor: saldo.valorPlan, badge: badgeConciliacion(saldo) },
+  ].filter(Boolean);
+
+  const total = resumen.totalPlan || 0;
+  const pagado = Math.min(resumen.totalPagado, total);
+  const vencido = Math.min(resumen.montoEnMora || 0, Math.max(0, total - pagado));
+  const pct = (v) => (total > 0 ? `${(v / total) * 100}%` : '0%');
 
   return (
-    <div className={styles.seccionBody}>
-      {botonActualizar}
-      {forma.length > 0 && (
-        <div>
-          <p className={styles.subtitulo}>Forma de pago</p>
-          <PlanSubTable rows={forma} />
-          {tieneFechas(forma) && aviso}
+    <TarjetaDetalle
+      titulo="Plan de pagos"
+      accion={accion}
+      pie={
+        <>
+          Propuesta de pago de la oportunidad en Zoho. Fechas estimadas cada mes desde la separación.
+          <br />
+          <button type="button" className={c.enlace} onClick={onVerConciliacion}>Ver la conciliación cuota a cuota ›</button>
+        </>
+      }
+    >
+      <div className={s.avance}>
+        <div className={s.avanceTexto}>
+          <span>
+            <strong>{formatCOP(resumen.totalPagado) ?? '$ 0'}</strong> pagados de {formatCOP(total) ?? '—'}
+          </span>
+          <span>{resumen.porcentaje} %</span>
         </div>
-      )}
-      {propuesta.length > 0 && (
-        <div>
-          <p className={styles.subtitulo}>Propuesta de pago</p>
-          <PlanSubTable rows={propuesta} />
-          {tieneFechas(propuesta) && aviso}
+        <div className={s.barra} role="img" aria-label={`${resumen.porcentaje} % pagado`}>
+          <span className={s.barraPagado} style={{ width: pct(pagado) }} />
+          <span className={s.barraVencido} style={{ width: pct(vencido) }} />
         </div>
-      )}
-    </div>
+        <div className={s.leyenda}>
+          <span><i className={s.puntoPagado} />Pagado</span>
+          {vencido > 0 && <span><i className={s.puntoVencido} />Vencido sin pagar · {formatCOP(vencido)}</span>}
+          <span><i className={s.puntoPorVencer} />Por vencer</span>
+        </div>
+      </div>
+      <div className={c.tablaScroll}>
+        <table className={c.tabla}>
+          <thead>
+            <tr>
+              <th>Concepto</th>
+              <th>Fecha esperada</th>
+              <th className={c.num}>Valor</th>
+              <th className={c.num}>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((f) => (
+              <tr key={f.concepto}>
+                <td>
+                  {f.concepto}
+                  {f.sub && <span className={c.secundario}>{f.sub}</span>}
+                </td>
+                <td>{f.fecha}</td>
+                <td className={`${c.num} ${c.fuerte}`}>{formatCOP(f.valor) ?? '—'}</td>
+                <td className={c.num}>
+                  <Badge variant={f.badge.variant}>{f.badge.txt}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </TarjetaDetalle>
   );
 }
 
-// ── Movimientos ──────────────────────────────────────────────────────────
+// ── Resumen: pagos (resumen del historial y los últimos 5 movimientos) ──
 
-function MovimientosSection({ id }) {
-  const [movimientos, setMovimientos] = useState(null);
-  const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState(null);
-  const [resumenMov, setResumenMov] = useState(null);
-  const [loading, setLoading] = useState(false);
+function Pagos({ id, compradores, onVerTodos }) {
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState(null);
 
-  const load = useCallback(
-    (p = 1) => {
-      setLoading(true);
-      getMovimientosNegocio(id, { page: p, limit: 50 })
-        .then((res) => {
-          setMovimientos(res.data?.data ?? []);
-          setPagination(res.data?.pagination ?? null);
-          setResumenMov(res.data?.resumen ?? null);
-          setPage(p);
-        })
-        .finally(() => setLoading(false));
-    },
-    [id]
-  );
+  useEffect(() => {
+    let alive = true;
+    getMovimientosNegocio(id, { page: 1, limit: 5 })
+      .then((res) => alive && setDatos(res.data))
+      .catch((err) => alive && setError(err.message));
+    return () => { alive = false; };
+  }, [id]);
 
-  useEffect(() => { load(1); }, [load]);
+  const nombrePorId = new Map((compradores ?? []).map((cp) => [String(cp.nro_id ?? cp.nroId ?? ''), limpiarNombreComprador(cp.nombre)]));
+  const total = datos?.pagination?.total ?? 0;
 
   return (
-    <div>
-      {loading && <p className={styles.cargando}>Cargando movimientos...</p>}
-      {!loading && movimientos && movimientos.length === 0 && <p className={styles.sinDatosPad}>Sin movimientos registrados</p>}
-      {!loading && movimientos && movimientos.length > 0 && (
+    <TarjetaDetalle titulo="Pagos" nota="Desde la fiducia" pie={total > 5 ? <button type="button" className={c.enlace} onClick={onVerTodos}>Ver los {total} movimientos ›</button> : null}>
+      {error ? (
+        <p className={`${c.tarjetaCuerpo} ${c.textoPeligro}`}>No se pudieron cargar los pagos: {error}</p>
+      ) : !datos ? (
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Cargando pagos…</p>
+      ) : total === 0 ? (
+        <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin movimientos registrados en la fiducia.</p>
+      ) : (
         <>
-          <ResumenMovimientos resumen={resumenMov} totalMovimientos={pagination?.total} />
-          <div className={base.tableWrap}>
-            <MovimientosTabla movimientos={movimientos} />
+          <div className={s.resumenPagos}>
+            <ResumenMovimientos resumen={datos.resumen} totalMovimientos={total} />
           </div>
-          {pagination && (
-            <Pagination page={page} pageSize={pagination.limit} total={pagination.total} onPageChange={load} />
-          )}
+          <div className={c.tablaScroll}>
+            <table className={c.tabla}>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo de movimiento</th>
+                  <th>Comprador</th>
+                  <th className={c.num}>Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.data.map((m) => {
+                  const valor = parseFloat(String(m.datos?.Valor ?? '').replace(/[^0-9.-]/g, ''));
+                  return (
+                    <tr key={m.id}>
+                      <td>{m.datos?.['Fecha Contable'] ? formatExcelDate(m.datos['Fecha Contable']) : fechaUTC(m.fechaContable)}</td>
+                      <td>{m.datos?.['Tipo Movimiento'] || m.datos?.Concepto || '—'}</td>
+                      <td>{nombrePorId.get(String(m.datos?.['Nro ID Propietario'] ?? '')) || <span className={c.vacio}>—</span>}</td>
+                      <td className={`${c.num} ${c.fuerte} ${valor < 0 ? c.textoPeligro : c.textoExito}`}>{formatCOP(m.datos?.Valor) ?? '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
+    </TarjetaDetalle>
+  );
+}
+
+// ── Saldos (saldo inicial = cuota inicial del plan, saldo contraentrega = última cuota) ──
+
+function calcularSaldos(conciliacion) {
+  if (!conciliacion?.resumen) return null;
+  const { cuotas, resumen } = conciliacion;
+  // Saldo inicial = la cuota inicial del plan: todas las cuotas menos el Saldo Contraentrega (la última).
+  const cuotasIniciales = cuotas.slice(0, -1);
+  const saldoInicial = cuotasIniciales.length > 0
+    ? {
+        valorPlan: cuotasIniciales.reduce((suma, q) => suma + q.valorPlan, 0),
+        cubierto: cuotasIniciales.reduce((suma, q) => suma + q.cubierto, 0),
+        fechaEstimada: cuotasIniciales[cuotasIniciales.length - 1].fechaEstimada,
+      }
+    : null;
+  return { saldoInicial, saldoContraentrega: resumen.saldoContraentrega ?? null };
+}
+
+function SaldoBloque({ titulo, saldo, notaSinPago }) {
+  const falta = Math.max(0, saldo.valorPlan - saldo.cubierto);
+  return (
+    <div className={s.saldo}>
+      <div>
+        <span className={s.saldoEtiqueta}>{titulo}</span>
+        <strong className={s.saldoValor}>{formatCOP(saldo.valorPlan) ?? '—'}</strong>
+        {saldo.cubierto > 0 ? (
+          <span className={falta > 0 ? c.textoAmbar : c.textoExito}>
+            Pagado {formatCOP(saldo.cubierto)}{falta > 0 ? ` · faltan ${formatCOP(falta)}` : ''}
+          </span>
+        ) : (
+          <span className={c.vacio}>{notaSinPago}</span>
+        )}
+      </div>
+      <div className={s.saldoFecha}>
+        <span className={s.saldoEtiqueta}>Fecha esperada</span>
+        <span>{saldo.fechaEstimada ? fechaUTC(saldo.fechaEstimada) : '—'}</span>
+      </div>
     </div>
   );
 }
 
-// ── Conciliación ─────────────────────────────────────────────────────────
+// ── Conciliación cuota a cuota ─────────────────────────────────────────────
 
-function CuotaRow({ c }) {
+function CuotaRow({ c: q }) {
   const [expanded, setExpanded] = useState(false);
-  const badge = badgeConciliacion(c);
-  const tienePagos = c.pagosAplicados && c.pagosAplicados.length > 0;
+  const badge = badgeConciliacion(q);
+  const tienePagos = q.pagosAplicados && q.pagosAplicados.length > 0;
 
   return (
     <>
-      <tr className={tienePagos ? styles.filaClicable : ''} onClick={() => tienePagos && setExpanded((e) => !e)}>
-        <td className={styles.colChevron}>
+      <tr className={`${tienePagos ? c.filaClicable : ''} ${expanded ? c.filaAbierta : ''}`} onClick={() => tienePagos && setExpanded((e) => !e)} aria-expanded={tienePagos ? expanded : undefined}>
+        <td className={c.colChevron}>
           {tienePagos && (
-            <svg className={`${styles.chevronRow} ${expanded ? styles.chevronRowOpen : ''}`} width="12" height="12" viewBox="0 0 24 24" fill="none">
-              <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <span className={`${c.chevron} ${expanded ? c.chevronAbierto : ''}`}>
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
           )}
         </td>
-        <td className={styles.nowrap}>{labelCuota(c.etiqueta)}</td>
-        <td className={styles.nowrap}>{c.fechaEstimada ? formatFechaUTC(c.fechaEstimada) : '—'}</td>
-        <td className={styles.nowrap}>{c.estado === 'pagada' && c.fechaCubierta ? formatFechaUTC(c.fechaCubierta) : '—'}</td>
-        <td className={`${styles.nowrap} ${styles.right} ${styles.tabular}`}>{formatCOP(c.valorPlan) ?? '—'}</td>
-        <td className={`${styles.nowrap} ${styles.right} ${styles.tabular}`}>
-          {c.cubierto > 0 ? <span className={c.estado === 'pagada' ? styles.textoExito : styles.textoAmbar}>{formatCOP(c.cubierto)}</span> : <span className={styles.vacio}>—</span>}
+        <td className={expanded ? c.fuerte : ''}>{labelCuota(q.etiqueta)}</td>
+        <td className={p.nowrap}>{q.fechaEstimada ? formatFechaUTC(q.fechaEstimada) : '—'}</td>
+        <td className={p.nowrap}>{q.estado === 'pagada' && q.fechaCubierta ? formatFechaUTC(q.fechaCubierta) : '—'}</td>
+        <td className={c.num}>{formatCOP(q.valorPlan) ?? '—'}</td>
+        <td className={c.num}>
+          {q.cubierto > 0 ? <span className={q.estado === 'pagada' ? c.textoExito : c.textoAmbar}>{formatCOP(q.cubierto)}</span> : <span className={c.vacio}>—</span>}
         </td>
-        <td className={`${styles.nowrap} ${styles.right} ${styles.tabular}`}>{formatCOP(c.valorPlan - c.cubierto) ?? '—'}</td>
-        <td className={`${styles.nowrap} ${styles.right} ${styles.tabular}`}>
-          {c.atrasada && c.diasAtraso != null ? <span className={styles.textoPeligro}>{c.diasAtraso}</span> : <span className={styles.vacio}>—</span>}
+        <td className={c.num}>{formatCOP(q.valorPlan - q.cubierto) ?? '—'}</td>
+        <td className={c.num}>
+          {q.atrasada && q.diasAtraso != null ? <span className={`${c.textoPeligro} ${c.fuerte}`}>{q.diasAtraso}</span> : <span className={c.vacio}>—</span>}
         </td>
-        <td className={`${styles.nowrap} ${styles.right}`}>
-          <Badge variant={badge.variant}>{badge.txt}</Badge>
-          {c.atrasada && c.fechaEstimada && <span className={styles.notaVencida}>venció {formatFechaUTC(c.fechaEstimada)}</span>}
-          {c.estado === 'pagada' && c.fechaCubierta && <span className={styles.notaPagada}>pagada el {formatFechaUTC(c.fechaCubierta)}</span>}
+        <td className={c.num}>
+          <span className={s.estadoCuota}>
+            <Badge variant={badge.variant}>{badge.txt}</Badge>
+            {q.atrasada && q.fechaEstimada && <span className={c.textoPeligro}>venció {formatFechaUTC(q.fechaEstimada)}</span>}
+            {q.estado === 'pagada' && q.fechaCubierta && <span className={c.vacio}>pagada el {formatFechaUTC(q.fechaCubierta)}</span>}
+          </span>
         </td>
       </tr>
       {expanded && tienePagos && (
-        <tr className={styles.filaExpandida}>
-          <td colSpan={9}>
-            <div className={styles.listaPagos}>
-              {c.pagosAplicados.map((p, i) => {
-                const mismoMonto = Math.abs(p.destinado - p.valor) < 1;
+        <tr className={c.filaDetalle}>
+          <td />
+          <td colSpan={8}>
+            <span className={s.pagosTitulo}>Pagos aplicados a esta cuota</span>
+            <div className={s.listaPagos}>
+              {q.pagosAplicados.map((pago, i) => {
+                const mismoMonto = Math.abs(pago.destinado - pago.valor) < 1;
                 return (
-                  <div key={i} className={styles.filaPago}>
-                    <div className={styles.pagoInfo}>
-                      <span className={styles.mutedSmall}>{p.fecha ? formatFechaUTC(p.fecha) : 'Sin fecha'}</span>
-                      {p.id && <span className={styles.pagoId}>Mov {p.id}</span>}
-                    </div>
-                    <div className={styles.pagoValor}>
-                      <span className={`${styles.tabular} ${p.valor < 0 ? styles.textoPeligro : ''}`}>
-                        {p.valor < 0 ? '-' : ''}{formatCOP(Math.abs(p.valor))}
+                  <div key={i} className={s.filaPago}>
+                    <span className={c.vacio}>{pago.fecha ? formatFechaUTC(pago.fecha) : 'Sin fecha'}</span>
+                    {pago.id && <span className={c.ref}>Mov {pago.id}</span>}
+                    <span className={s.pagoValor}>
+                      <span className={`${c.fuerte} ${pago.valor < 0 ? c.textoPeligro : ''}`}>
+                        {pago.valor < 0 ? '-' : ''}{formatCOP(Math.abs(pago.valor))}
                       </span>
                       {!mismoMonto && (
-                        <span className={`${styles.notaDestinado} ${p.destinado < 0 ? styles.textoPeligroClaro : ''}`}>
-                          destinado a esta cuota: {p.destinado < 0 ? '-' : ''}{formatCOP(Math.abs(p.destinado))}
+                        <span className={`${c.secundario} ${pago.destinado < 0 ? c.textoPeligro : ''}`}>
+                          destinado a esta cuota: {pago.destinado < 0 ? '-' : ''}{formatCOP(Math.abs(pago.destinado))}
                         </span>
                       )}
-                    </div>
+                    </span>
                   </div>
                 );
               })}
@@ -373,139 +444,109 @@ function CuotaRow({ c }) {
   );
 }
 
-function ConciliacionSection({ negocio }) {
-  const oportunidad = negocio.oportunidad;
-  const [datos, setDatos] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+function ConciliacionSection({ negocio, conciliacion, error }) {
+  if (!negocio.oportunidad) return <ConciliacionSinPlan negocio={negocio} motivo="sin-oportunidad" />;
+  if (error) return <ErrorCarga titulo="No se pudo cargar la conciliación." mensaje={error} />;
+  if (!conciliacion) return <CargaDetalle />;
+  if (!conciliacion.resumen) return <ConciliacionSinPlan negocio={negocio} motivo="sin-plan" />;
 
-  useEffect(() => {
-    if (!oportunidad) { setLoading(false); return; }
-    let alive = true;
-    (async () => {
-      try {
-        const resultado = await obtenerConciliacionCompleta(negocio);
-        if (alive) setDatos(resultado);
-      } catch (err) {
-        if (alive) setError(err.message);
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [oportunidad?.id, negocio.id]);
-
-  if (!oportunidad) return <ConciliacionSinPlan negocio={negocio} motivo="sin-oportunidad" />;
-  if (loading) return <p className={styles.cargando}>Cargando conciliación…</p>;
-  if (error) return <p className={styles.error}>Error cargando la conciliación: {error}</p>;
-  if (!datos.resumen) return <ConciliacionSinPlan negocio={negocio} motivo="sin-plan" />;
-
-  const { cuotas, resumen } = datos;
-
-  // Saldo inicial = la cuota inicial del plan: todas las cuotas menos el Saldo Contraentrega (la última).
-  const cuotasIniciales = cuotas.slice(0, -1);
-  const saldoInicial = cuotasIniciales.length > 0
-    ? {
-        valorPlan: cuotasIniciales.reduce((suma, c) => suma + c.valorPlan, 0),
-        cubierto: cuotasIniciales.reduce((suma, c) => suma + c.cubierto, 0),
-        fechaEstimada: cuotasIniciales[cuotasIniciales.length - 1].fechaEstimada,
-      }
-    : null;
+  const { cuotas } = conciliacion;
+  const saldos = calcularSaldos(conciliacion);
 
   return (
-    <div className={styles.seccionBody}>
-      <div className={styles.kpiGrid}>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Total plan</p>
-          <p className={styles.kpiValor}>{formatCOP(resumen.totalPlan) ?? '—'}</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Total pagado</p>
-          <p className={`${styles.kpiValor} ${styles.textoExito}`}>
-            {formatCOP(resumen.totalPagado) ?? '$ 0'} <span className={styles.kpiPorcentaje}>({resumen.porcentaje}%)</span>
-          </p>
-          {resumen.saldoAFavor > 0 && (
-            <p className={`${styles.kpiSub} ${styles.textoExito}`}>Saldo a favor: {formatCOP(resumen.saldoAFavor)}</p>
+    <>
+      {(saldos.saldoInicial || saldos.saldoContraentrega) && (
+        <div className={s.saldosGrid}>
+          {saldos.saldoInicial && (
+            <section className={c.tarjeta}>
+              <SaldoBloque titulo="Saldo inicial" saldo={saldos.saldoInicial} notaSinPago="Sin pagos todavía" />
+            </section>
           )}
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Cuotas pagadas</p>
-          <p className={styles.kpiValor}>{resumen.cuotasPagadas}/{resumen.totalCuotas}</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>En mora</p>
-          {resumen.cuotasEnMora > 0 ? (
-            <p className={`${styles.kpiValor} ${styles.textoPeligro}`}>
-              {resumen.cuotasEnMora} {resumen.cuotasEnMora === 1 ? 'cuota' : 'cuotas'}
-              <span className={styles.kpiSub}>{formatCOP(resumen.montoEnMora) ?? '$ 0'}</span>
-              <span className={styles.kpiSub}>{resumen.maxDiasAtraso} días</span>
-            </p>
-          ) : (
-            <p className={styles.kpiValorVacio}>—</p>
-          )}
-        </div>
-      </div>
-
-      {(saldoInicial || resumen.saldoContraentrega) && (
-        <div className={styles.saldosGrid}>
-          {saldoInicial && (
-            <div className={styles.card}>
-              <p className={styles.miniLabel}>Saldo inicial</p>
-              <div className={styles.filaEntreDos}>
-                <div>
-                  <p className={styles.kpiValor}>{formatCOP(saldoInicial.valorPlan) ?? '—'}</p>
-                  {saldoInicial.cubierto > 0 && <p className={styles.notaAmbar}>Pagado: {formatCOP(saldoInicial.cubierto)}</p>}
-                </div>
-                <div className={styles.textoDerecha}>
-                  {saldoInicial.fechaEstimada ? <p className={styles.dataText}>{formatFechaUTC(saldoInicial.fechaEstimada)}</p> : <p className={styles.vacio}>—</p>}
-                  <p className={styles.mutedSmall}>Fecha esperada</p>
-                </div>
-              </div>
-            </div>
-          )}
-          {resumen.saldoContraentrega && (
-            <div className={styles.card}>
-              <p className={styles.miniLabel}>Saldo Contraentrega</p>
-              <div className={styles.filaEntreDos}>
-                <div>
-                  <p className={styles.kpiValor}>{formatCOP(resumen.saldoContraentrega.valorPlan) ?? '—'}</p>
-                  {resumen.saldoContraentrega.cubierto > 0 && <p className={styles.notaAmbar}>Pagado: {formatCOP(resumen.saldoContraentrega.cubierto)}</p>}
-                </div>
-                <div className={styles.textoDerecha}>
-                  {resumen.saldoContraentrega.fechaEstimada ? <p className={styles.dataText}>{formatFechaUTC(resumen.saldoContraentrega.fechaEstimada)}</p> : <p className={styles.vacio}>—</p>}
-                  <p className={styles.mutedSmall}>Fecha esperada</p>
-                </div>
-              </div>
-            </div>
+          {saldos.saldoContraentrega && (
+            <section className={c.tarjeta}>
+              <SaldoBloque titulo="Saldo contraentrega" saldo={saldos.saldoContraentrega} notaSinPago="Ajustado para cuadrar con el valor de venta" />
+            </section>
           )}
         </div>
       )}
 
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th className={styles.colChevron} />
-              <th>Cuota</th>
-              <th>Fecha esperada</th>
-              <th>Fecha de pago</th>
-              <th className={styles.right}>Valor de la cuota</th>
-              <th className={styles.right}>Valor pagado</th>
-              <th className={styles.right}>Diferencia</th>
-              <th className={styles.right}>Días de atraso</th>
-              <th className={styles.right}>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cuotas.map((c, i) => <CuotaRow key={i} c={c} />)}
-          </tbody>
-        </table>
-      </div>
+      <TarjetaDetalle
+        titulo="Cuota a cuota"
+        nota={`${cuotas.length} cuotas · propuesta de pago de Zoho`}
+        pie="* Conciliación estimada según fechas calculadas, pagos aplicados y reversas (desistimientos y devoluciones). No es un estado de cuenta oficial. Toca una cuota para ver los pagos que la cubrieron."
+      >
+        <div className={c.tablaScroll}>
+          <table className={c.tabla}>
+            <thead>
+              <tr>
+                <th className={c.colChevron} aria-label="Desplegar" />
+                <th>Cuota</th>
+                <th>Fecha esperada</th>
+                <th>Fecha de pago</th>
+                <th className={c.num}>Valor de la cuota</th>
+                <th className={c.num}>Valor pagado</th>
+                <th className={c.num}>Diferencia</th>
+                <th className={c.num}>Días de atraso</th>
+                <th className={c.num}>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cuotas.map((q, i) => <CuotaRow key={i} c={q} />)}
+            </tbody>
+          </table>
+        </div>
+      </TarjetaDetalle>
+    </>
+  );
+}
 
+// ── Movimientos ──────────────────────────────────────────────────────────
 
-      <p className={styles.aviso}>* Conciliación estimada según fechas calculadas, pagos aplicados y reversas (desistimientos y devoluciones). No representa un estado de cuenta oficial.</p>
-    </div>
+function MovimientosSection({ id }) {
+  const [movimientos, setMovimientos] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
+  const [resumenMov, setResumenMov] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(
+    (pg = 1) => {
+      setLoading(true);
+      setError(null);
+      getMovimientosNegocio(id, { page: pg, limit: 50 })
+        .then((res) => {
+          setMovimientos(res.data?.data ?? []);
+          setPagination(res.data?.pagination ?? null);
+          setResumenMov(res.data?.resumen ?? null);
+          setPage(pg);
+        })
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false));
+    },
+    [id]
+  );
+
+  useEffect(() => { load(1); }, [load]);
+
+  if (error) return <ErrorCarga titulo="No se pudieron cargar los movimientos." mensaje={error} onReintentar={() => load(page)} />;
+
+  return (
+    <TarjetaDetalle titulo="Historial de movimientos" nota="Desde la fiducia">
+      {loading && <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Cargando movimientos…</p>}
+      {!loading && movimientos && movimientos.length === 0 && <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin movimientos registrados.</p>}
+      {!loading && movimientos && movimientos.length > 0 && (
+        <>
+          <div className={s.resumenPagos}>
+            <ResumenMovimientos resumen={resumenMov} totalMovimientos={pagination?.total} />
+          </div>
+          <div className={s.tablaMovimientos}>
+            <MovimientosTabla movimientos={movimientos} />
+          </div>
+          {pagination && <Pagination page={page} pageSize={pagination.limit} total={pagination.total} onPageChange={load} sustantivo="movimientos" singular="movimiento" />}
+        </>
+      )}
+    </TarjetaDetalle>
   );
 }
 
@@ -516,57 +557,54 @@ export function NegocioDetalleContenido({ id }) {
   const [negocio, setNegocio] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [exportando, setExportando] = useState(false);
+  const [intento, setIntento] = useState(0);
+  const [conciliacion, setConciliacion] = useState(null);
+  const [errorConciliacion, setErrorConciliacion] = useState(null);
+  const [vistaPrevia, setVistaPrevia] = useState(false);
 
   useEffect(() => {
     setLoading(true);
     setError(null);
     getNegocio(id)
       .then((res) => setNegocio(res.data))
-      .catch((err) => setError(err.message))
+      .catch((err) => setError(err))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, intento]);
 
-  async function handleExportarEstadoCuenta() {
-    if (!negocio || exportando) return;
-    setExportando(true);
+  // La conciliación alimenta las cifras de arriba, el plan de pagos, los saldos y la pestaña Conciliación: se calcula una vez.
+  const calcularConciliacion = useCallback(async (neg) => {
+    setErrorConciliacion(null);
     try {
-      const datos = await obtenerConciliacionCompleta(negocio);
-      if (!datos.resumen) {
-        window.alert('Este negocio no tiene un plan de pagos registrado -- no se puede generar el estado de cuenta.');
-        return;
-      }
-      await exportarEstadoCuenta(negocio, datos);
+      setConciliacion(await obtenerConciliacionCompleta(neg));
     } catch (err) {
-      window.alert(`Error generando el estado de cuenta: ${err.message}`);
-    } finally {
-      setExportando(false);
+      setErrorConciliacion(err.message);
     }
-  }
+  }, []);
 
-  if (loading) {
+  useEffect(() => {
+    if (!negocio) return;
+    setConciliacion(null);
+    calcularConciliacion(negocio);
+  }, [negocio, calcularConciliacion]);
+
+  if (loading) return <CargaDetalle />;
+  if (error?.status === 404 || error?.status === 400 || (!error && !negocio)) {
     return (
-      <div className={styles.centrado}>
-        <p className={styles.cargando}>Cargando…</p>
-      </div>
+      <RegistroNoEncontrado
+        titulo="No encontramos este negocio"
+        texto="El enlace puede estar incompleto o el negocio ya no está en la fiducia. Búscalo en la lista por referencia, apartamento o comprador."
+        volverA="/negocios"
+        textoVolver="Volver a Negocios"
+      />
     );
   }
-  if (error || !negocio) {
-    return (
-      <div className={styles.centrado}>
-        <p className={styles.error}>{error || 'Negocio no encontrado'}</p>
-      </div>
-    );
-  }
+  if (error) return <ErrorCarga titulo="No se pudo cargar el negocio." mensaje={error.message} onReintentar={() => setIntento((i) => i + 1)} />;
 
   const { apto, financiero } = categorizeDatos(separarUnidadesAdicionales(filtrarDatosResumen(negocio.datos || {})));
   const aptoEntriesBase = negocio.datos ? Object.entries(apto) : categorizeInventarioDatos(negocio.inventarioDatos);
   const finEntries = ordenarFinanciero(Object.entries(financiero));
 
   const nomenclatura = negocio.datos?.Nomenclatura;
-  // La tarjeta 'Total abonado' es el TOTAL PAGADO de la conciliación (suma de los movimientos), no el 'Saldo Actual' del Excel.
-  const saldo = negocio.totalPagado ?? null;
-  const saldoFmt = saldo != null ? (formatCOP(saldo) ?? '$ 0') : null;
 
   const fideicomisoRaw = negocio.datos?.Fideicomiso || '';
   const codigoMatch = String(fideicomisoRaw).match(/^(\d+)/);
@@ -577,115 +615,147 @@ export function NegocioDetalleContenido({ id }) {
 
   const aptoEntries = [
     ...(proyectoInfo?.etapa ? [['Etapa', proyectoInfo.etapa]] : []),
-    ...(negocio.codigoInmueble ? [['Código de Inmueble', negocio.codigoInmueble]] : []),
+    ...(negocio.codigoInmueble ? [['Código de inmueble', negocio.codigoInmueble]] : []),
     ...(negocio.nomenclaturaCompleta ? [['Nomenclatura completa', negocio.nomenclaturaCompleta]] : []),
     ...aptoEntriesBase,
   ];
 
+  // Línea de la cabecera: dónde está el inmueble y cuántos movimientos tiene.
+  const ubicacion = negocio.nomenclaturaCompleta
+    ? [negocio.nomenclaturaCompleta]
+    : [proyectoInfo?.etapa && `Etapa ${proyectoInfo.etapa}`, pisoInfo?.torre && `Torre ${pisoInfo.torre}`, pisoInfo?.piso && `Piso ${pisoInfo.piso}`, nomenclatura && `Apto ${nomenclatura}`];
+  const meta = [...ubicacion, `${negocio.totalMovimientos} movimientos`].filter(Boolean).join(' · ');
+
+  // Cifras: de la conciliación si hay plan; si no, lo que trae la fiducia.
+  const resumen = conciliacion?.resumen;
+  const valorVenta = resumen ? resumen.totalPlan : resolverValorVenta(negocio);
+  const cifras = resumen
+    ? [
+        { label: 'Total pagado', valor: formatCOP(resumen.totalPagado) ?? '$ 0', tono: 'exito', nota: resumen.saldoAFavor > 0 ? `Saldo a favor: ${formatCOP(resumen.saldoAFavor)}` : `${resumen.porcentaje} % del valor de venta` },
+        { label: 'Valor de venta', valor: formatCOP(resumen.totalPlan) ?? '—', nota: 'Según la fiducia' },
+        { label: 'Cuotas pagadas', valor: `${resumen.cuotasPagadas} de ${resumen.totalCuotas}`, nota: 'Según la conciliación' },
+        resumen.cuotasEnMora > 0
+          ? { label: 'En mora', valor: formatCOP(resumen.montoEnMora) ?? '$ 0', tono: 'peligro', tonoNota: 'peligro', nota: `${resumen.cuotasEnMora} ${resumen.cuotasEnMora === 1 ? 'cuota' : 'cuotas'} · hasta ${resumen.maxDiasAtraso} días` }
+          : { label: 'En mora', valor: '—', nota: 'Ninguna cuota vencida' },
+      ]
+    : [
+        // La tarjeta 'Total pagado' es el TOTAL PAGADO de la conciliación (suma de los movimientos), no el 'Saldo Actual' del Excel.
+        { label: 'Total pagado', valor: negocio.totalPagado != null ? formatCOP(negocio.totalPagado) ?? '$ 0' : '—', tono: 'exito', nota: 'Suma de los movimientos de la fiducia' },
+        { label: 'Valor de venta', valor: formatCOP(valorVenta) ?? '—', nota: 'Según la fiducia' },
+        { label: 'Movimientos', valor: String(negocio.totalMovimientos ?? 0), nota: 'Registrados en la fiducia' },
+      ];
+
+  const saldos = calcularSaldos(conciliacion);
+  const fechaCorte = negocio.negocioActualizadoEl ? new Date(negocio.negocioActualizadoEl).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
 
   return (
-    <div className={styles.detalle}>
-      <DetalleHero
-        icon={Briefcase}
-        titulo={negocio.referencia || negocio.nomenclaturaCompleta || '—'}
-        subtitulo={negocio.referencia && (negocio.nomenclaturaCompleta || nomenclatura || proyectoInfo?.etapa || pisoInfo) ? (
-          negocio.nomenclaturaCompleta ? (
-            <span>{negocio.nomenclaturaCompleta}</span>
-          ) : (
-            <>
-              {nomenclatura && <span>Apto {nomenclatura}</span>}
-              {nomenclatura && (proyectoInfo?.etapa || pisoInfo) && <span className={styles.puntoSep}>·</span>}
-              {proyectoInfo?.etapa && <span>Etapa {proyectoInfo.etapa}</span>}
-              {proyectoInfo?.etapa && pisoInfo && <span className={styles.puntoSep}>·</span>}
-              {pisoInfo?.torre && <span>Torre {pisoInfo.torre}</span>}
-              {pisoInfo?.torre && pisoInfo?.piso && <span className={styles.puntoSep}>·</span>}
-              {pisoInfo?.piso && <span>Piso {pisoInfo.piso}</span>}
-            </>
+    <>
+      <CabeceraFicha
+        cuadrado
+        iniciales={<Briefcase size={24} aria-hidden="true" />}
+        titulo={negocio.referencia ? `Ref. ${negocio.referencia}` : negocio.nomenclaturaCompleta || '—'}
+        pildora={
+          <span className={c.badges}>
+            {negocio.estado && <EstadoNegocio estado={negocio.estado} real />}
+            {!negocio.tieneNegocio && <Badge variant="neutral">Sin negocio</Badge>}
+          </span>
+        }
+        meta={meta}
+        lado={
+          negocio.oportunidad && (
+            <Button variant="secondary" onClick={() => setVistaPrevia(true)} disabled={!conciliacion?.resumen} title={conciliacion && !conciliacion.resumen ? 'Este negocio no tiene plan de pagos: no hay estado de cuenta.' : undefined}>
+              <span className={c.botonInterior}>
+                <FileDown size={16} aria-hidden="true" />
+                Estado de cuenta
+              </span>
+            </Button>
           )
-        ) : (negocio.referencia ? 'Referencia' : 'Nomenclatura completa')}
-        meta={`${negocio.totalMovimientos} movimientos`}
-      >
-        <HeroBadges>
-          {negocio.estado && <EstadoFiduciaBadge estado={negocio.estado} real />}
-          {!negocio.tieneNegocio && <Badge variant="neutral">Sin negocio</Badge>}
-          {negocio.oportunidad && (
-            <HeroBoton onClick={handleExportarEstadoCuenta} disabled={exportando} title="Exportar estado de cuenta (PDF)">
-              {exportando ? 'Generando…' : 'Estado de cuenta'}
-            </HeroBoton>
-          )}
-        </HeroBadges>
-        {saldoFmt && <HeroSaldo valor={saldoFmt} positivo={saldo > 0} />}
-      </DetalleHero>
+        }
+      />
 
       <Vinculados proyecto="baia" tipo="negocio" id={id} />
 
+      <Cifras items={cifras} etiqueta="Cifras del negocio" />
+
+      <div className={c.pestanasLinea}>
       <Tabs
         ariaLabel="Secciones del negocio"
         value={tab}
         onChange={setTab}
         tabs={[
           { key: 'resumen', label: 'Resumen' },
-          { key: 'financiero', label: 'Financiero' },
           { key: 'conciliacion', label: 'Conciliación' },
           { key: 'movimientos', label: 'Movimientos', badge: negocio.totalMovimientos },
         ]}
       />
+      </div>
 
       {tab === 'resumen' && (
-        <>
-      <Accordion collapsible={false} title="Comprador" badge={negocio.compradores?.length}>
-        {negocio.compradores && negocio.compradores.length > 0 ? (
-          <div className={styles.listaCompradores}>
-            {negocio.compradores.map((c, i) => {
-              const nombre = limpiarNombreComprador(c.nombre);
-              return (
-                <div key={c.id ?? i} className={styles.filaComprador}>
-                  <div className={styles.avatar}>{nombre.charAt(0).toUpperCase()}</div>
-                  <div className={styles.compradorInfo}>
-                    <p className={styles.compradorNombre}>{nombre}</p>
-                    {(c.nro_id ?? c.nroId) && <p className={styles.mutedSmall}>C.C. {c.nro_id ?? c.nroId}</p>}
-                  </div>
-                  {c.porcentaje != null && <span className={styles.compradorPct}>{c.porcentaje}%</span>}
-                </div>
-              );
-            })}
+        <div className={c.columnas}>
+          <div className={c.columna}>
+            {errorConciliacion ? (
+              <ErrorCarga titulo="No se pudo cargar el plan de pagos." mensaje={errorConciliacion} onReintentar={() => calcularConciliacion(negocio)} />
+            ) : (
+              <PlanDePagos conciliacion={conciliacion} oportunidad={negocio.oportunidad} onActualizado={() => calcularConciliacion(negocio)} onVerConciliacion={() => setTab('conciliacion')} />
+            )}
+            <Pagos id={id} compradores={negocio.compradores} onVerTodos={() => setTab('movimientos')} />
           </div>
-        ) : (
-          <p className={styles.sinDatosPad}>Sin compradores registrados</p>
-        )}
-      </Accordion>
-      <Accordion collapsible={false} title="Info del apartamento" badge={aptoEntries.length}>
-        {aptoEntries.length > 0 ? <ListaInfo entries={aptoEntries} hoja="resumen" format={formatCell} /> : <p className={styles.sinDatosPad}>Sin datos del apartamento</p>}
-      </Accordion>
-        </>
+          <div className={c.columna}>
+            {saldos && (saldos.saldoInicial || saldos.saldoContraentrega) && (
+              <TarjetaDetalle titulo="Saldo" pie="La fecha del saldo contraentrega sale de Configuración › Frentes.">
+                <div className={s.saldos}>
+                  {saldos.saldoInicial && <SaldoBloque titulo="Saldo inicial (cuota inicial)" saldo={saldos.saldoInicial} notaSinPago="Sin pagos todavía" />}
+                  {saldos.saldoContraentrega && <SaldoBloque titulo="Saldo contraentrega" saldo={saldos.saldoContraentrega} notaSinPago="Sin pagos todavía" />}
+                </div>
+              </TarjetaDetalle>
+            )}
+            <TarjetaDetalle titulo="Compradores" nota={negocio.compradores?.length > 1 ? String(negocio.compradores.length) : null}>
+              {negocio.compradores && negocio.compradores.length > 0 ? (
+                <div className={c.personas}>
+                  {negocio.compradores.map((cp, i) => {
+                    const nombre = limpiarNombreComprador(cp.nombre);
+                    return (
+                      <div key={cp.id ?? i} className={c.persona}>
+                        <span className={p.avatar}>{iniciales(nombre)}</span>
+                        <span className={c.personaTexto}>
+                          <span className={c.personaNombre}>{nombre}</span>
+                          {(cp.nro_id ?? cp.nroId) && <span className={c.secundario}>C.C. {cp.nro_id ?? cp.nroId}</span>}
+                        </span>
+                        {cp.porcentaje != null && <span className={c.personaPct}>{cp.porcentaje} %</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Sin compradores registrados.</p>
+              )}
+            </TarjetaDetalle>
+            <TarjetaDetalle titulo="Info del apartamento">
+              <DatosLista filas={aptoEntries.map(([k, v]) => [k, formatCell(k, v)])} vacio="Sin datos del apartamento." />
+            </TarjetaDetalle>
+            <TarjetaDetalle titulo="Estructura financiera" pie={fechaCorte ? `Datos del Excel de la fiducia, última hoja recibida el ${fechaCorte}.` : 'Datos del Excel de la fiducia.'}>
+              <DatosLista filas={finEntries.map(([k, v]) => [k, formatCell(k, v)])} vacio="Sin datos financieros en este archivo." />
+            </TarjetaDetalle>
+          </div>
+        </div>
       )}
 
-      {tab === 'financiero' && (
-        <>
-      <Accordion collapsible={false} title="Estructura financiera y abonos" badge={finEntries.length}>
-        {finEntries.length > 0 ? <ListaFinanciera entries={finEntries} format={formatCell} /> : <p className={styles.sinDatosPad}>Sin datos financieros en este archivo</p>}
-      </Accordion>
-      <Accordion collapsible={false} title="Forma y propuesta de pago">
-        {negocio.oportunidad ? <PlanDePagosZoho oportunidad={negocio.oportunidad} /> : <p className={styles.sinDatosPad}>Sin oportunidad de Zoho vinculada a esta referencia.</p>}
-      </Accordion>
-        </>
-      )}
+      {tab === 'conciliacion' && <ConciliacionSection key={id} negocio={negocio} conciliacion={conciliacion} error={errorConciliacion} />}
 
-      {tab === 'conciliacion' && (
-        <>
-      <Accordion collapsible={false} title="Conciliación">
-        <ConciliacionSection key={id} negocio={negocio} />
-      </Accordion>
-        </>
-      )}
+      {tab === 'movimientos' && <MovimientosSection key={id} id={id} />}
 
-      {tab === 'movimientos' && (
-        <>
-      <Accordion collapsible={false} title="Historial de movimientos" badge={negocio.totalMovimientos}>
-        <MovimientosSection key={id} id={id} />
-      </Accordion>
-        </>
+      {vistaPrevia && (
+        <EstadoCuentaDialogo
+          generar={() => generarEstadoCuenta(negocio, conciliacion)}
+          fechaCorte={fechaCorte}
+          paginas={[
+            ['Página 1 · Resumen y plan de pagos', `Datos del negocio y los compradores, valor consignado, pendiente y vencido, y las ${conciliacion.cuotas.length} cuotas con su estado.`],
+            ['Página 2 · Detalle de aportes', 'Cada consignación con su fecha y el total. No incluye los asientos de venta.'],
+          ]}
+          onCerrar={() => setVistaPrevia(false)}
+        />
       )}
-    </div>
+    </>
   );
 }
+

@@ -8,8 +8,9 @@ import { getMovimientosNegocio } from '../../api/negocios.js';
 import { normalizarPagos, parseMonto } from '../../utils/conciliacion.js';
 import { formatFechaUTC } from '../../utils/planDePagos.js';
 import { resolverValorVenta } from './obtenerConciliacionCompleta.js';
-import styles from './NegocioDetallePage.module.css';
-import propios from './ConciliacionSinPlan.module.css';
+import { CargaDetalle, ErrorCarga } from '../../components/estados/index.js';
+import { Cifras, TarjetaDetalle } from './PiezasComercial.jsx';
+import c from './PiezasComercial.module.css';
 
 function formatCOP(val) {
   if (val == null || Number.isNaN(val)) return null;
@@ -60,8 +61,8 @@ export function ConciliacionSinPlan({ negocio, motivo }) {
     };
   }, [movimientos, negocio]);
 
-  if (error) return <p className={styles.error}>Error cargando la conciliación: {error}</p>;
-  if (!datos) return <p className={styles.cargando}>Cargando conciliación…</p>;
+  if (error) return <ErrorCarga titulo="No se pudo cargar la conciliación." mensaje={error} />;
+  if (!datos) return <CargaDetalle />;
 
   const { filas, totalPagado, valorVenta, cuotaInicial } = datos;
   const pendiente = valorVenta != null ? Math.max(0, valorVenta - totalPagado) : null;
@@ -69,10 +70,11 @@ export function ConciliacionSinPlan({ negocio, motivo }) {
   const pctPagado = valorVenta > 0 ? Math.round((totalPagado / valorVenta) * 100) : null;
   const pagadoCuotaInicial = cuotaInicial != null ? Math.min(Math.max(0, totalPagado), cuotaInicial) : null;
 
+  // Rediseño 2026-12-03 (mockup "EstadosComercial", negocio sin plan de pagos): aviso, cifras y la tabla de pagos en una tarjeta.
   return (
-    <div className={styles.seccionBody}>
-      <p className={propios.aviso}>
-        <Info size={15} aria-hidden="true" />
+    <>
+      <p className={c.avisoInfo}>
+        <Info size={16} aria-hidden="true" />
         <span>
           {motivo === 'sin-oportunidad'
             ? 'Este negocio no tiene una oportunidad de Zoho vinculada, así que no hay plan de pagos que conciliar.'
@@ -81,62 +83,48 @@ export function ConciliacionSinPlan({ negocio, motivo }) {
         </span>
       </p>
 
-      <div className={styles.kpiGrid}>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Valor de venta</p>
-          <p className={styles.kpiValor}>{formatCOP(valorVenta) ?? '—'}</p>
-          <p className={styles.kpiSub}>Según la fiducia</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Total pagado</p>
-          <p className={`${styles.kpiValor} ${styles.textoExito}`}>
-            {formatCOP(totalPagado) ?? '$ 0'}
-            {pctPagado != null && <span className={styles.kpiPorcentaje}> ({pctPagado}%)</span>}
-          </p>
-          {saldoAFavor > 0 && <p className={`${styles.kpiSub} ${styles.textoExito}`}>Saldo a favor: {formatCOP(saldoAFavor)}</p>}
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Pendiente por pagar</p>
-          <p className={styles.kpiValor}>{pendiente != null ? formatCOP(pendiente) : '—'}</p>
-          <p className={styles.kpiSub}>Valor de venta menos lo pagado</p>
-        </div>
-        <div className={styles.kpiCard}>
-          <p className={styles.miniLabel}>Cuota inicial</p>
-          <p className={styles.kpiValor}>{formatCOP(cuotaInicial) ?? '—'}</p>
-          {pagadoCuotaInicial != null && <p className={styles.kpiSub}>Pagado: {formatCOP(pagadoCuotaInicial)}</p>}
-        </div>
-      </div>
+      <Cifras
+        etiqueta="Cifras de la fiducia"
+        items={[
+          { label: 'Valor de venta', valor: formatCOP(valorVenta) ?? '—', nota: 'Según la fiducia' },
+          { label: 'Total pagado', valor: formatCOP(totalPagado) ?? '$ 0', tono: 'exito', nota: saldoAFavor > 0 ? `Saldo a favor: ${formatCOP(saldoAFavor)}` : pctPagado != null ? `${pctPagado} % del valor de venta` : null },
+          { label: 'Pendiente por pagar', valor: pendiente != null ? formatCOP(pendiente) : '—', nota: 'Valor de venta menos lo pagado' },
+          { label: 'Cuota inicial', valor: formatCOP(cuotaInicial) ?? '—', nota: pagadoCuotaInicial != null ? `Pagado: ${formatCOP(pagadoCuotaInicial)}` : null },
+        ]}
+      />
 
-      {filas.length === 0 ? (
-        <p className={styles.sinDatosPad}>Este negocio no tiene pagos registrados en la fiducia.</p>
-      ) : (
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Fecha de pago</th>
-                <th>Movimiento</th>
-                <th>Referencia del movimiento</th>
-                <th className={styles.right}>Valor</th>
-                <th className={styles.right}>Acumulado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filas.map((p, i) => (
-                <tr key={`${p.id ?? 'sin-id'}-${i}`}>
-                  <td className={styles.nowrap}>{p.fecha ? formatFechaUTC(p.fecha) : <span className={styles.vacio}>Sin fecha</span>}</td>
-                  <td>{p.tipo || <span className={styles.vacio}>—</span>}</td>
-                  <td className={styles.nowrap}>{p.id ?? <span className={styles.vacio}>—</span>}</td>
-                  <td className={`${styles.nowrap} ${styles.right} ${styles.tabular} ${p.valor < 0 ? styles.textoPeligro : ''}`}>
-                    {p.valor < 0 ? '-' : ''}{formatCOP(Math.abs(p.valor))}
-                  </td>
-                  <td className={`${styles.nowrap} ${styles.right} ${styles.tabular}`}>{formatCOP(p.acumulado)}</td>
+      <TarjetaDetalle titulo="Pagos registrados en la fiducia">
+        {filas.length === 0 ? (
+          <p className={`${c.tarjetaCuerpo} ${c.vacio}`}>Este negocio no tiene pagos registrados en la fiducia.</p>
+        ) : (
+          <div className={c.tablaScroll}>
+            <table className={c.tabla}>
+              <thead>
+                <tr>
+                  <th>Fecha de pago</th>
+                  <th>Movimiento</th>
+                  <th>Referencia del movimiento</th>
+                  <th className={c.num}>Valor</th>
+                  <th className={c.num}>Acumulado</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+              </thead>
+              <tbody>
+                {filas.map((pago, i) => (
+                  <tr key={`${pago.id ?? 'sin-id'}-${i}`}>
+                    <td>{pago.fecha ? formatFechaUTC(pago.fecha) : <span className={c.vacio}>Sin fecha</span>}</td>
+                    <td>{pago.tipo || <span className={c.vacio}>—</span>}</td>
+                    <td>{pago.id ? <span className={c.ref}>{pago.id}</span> : <span className={c.vacio}>—</span>}</td>
+                    <td className={`${c.num} ${c.fuerte} ${pago.valor < 0 ? c.textoPeligro : ''}`}>
+                      {pago.valor < 0 ? '-' : ''}{formatCOP(Math.abs(pago.valor))}
+                    </td>
+                    <td className={c.num}>{formatCOP(pago.acumulado)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </TarjetaDetalle>
+    </>
   );
 }
