@@ -93,8 +93,8 @@ export const NAV_GROUPS = [
 // Bloques del menu (entre Inicio y Configuracion), por etiqueta del item. Una entrada que el proyecto no tiene (Otrosíes en Oliv) o
 // que la cuenta no puede abrir no sale; un bloque sin entradas tampoco.
 const BLOQUES = [
-  ['Dashboard', 'Resumen', 'Cartera'],
   ['Oportunidades', 'Negocios', 'Inmuebles'],
+  ['Dashboard', 'Resumen', 'Cartera'],
   ['Encargos', 'Movimientos', 'Otrosíes'],
 ];
 
