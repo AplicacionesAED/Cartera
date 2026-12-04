@@ -1,33 +1,39 @@
-// Inmuebles de Baía Kristal (Products de Zoho). Rediseño 2026-10-05, mismo
-// esquema que Negocios (ver negocios/NegociosPage.jsx):
-//   - `/inventario`      -> página de lista a ancho completo: chips de estado,
-//                            filtros con etiqueta y una tabla paginada;
-//   - `/inventario/:id`  -> detalle como ruta propia (banner, cifras clave y
-//                            variables con buscador).
-// Una sola ruta decide cuál mostrar según haya `:id`, para que otras pantallas
-// sigan enlazando directo a `/inventario/${id}`. Reusa los estilos de lista de
-// Negocios (negocios/NegociosPage.module.css).
+// Inmuebles de Baía Kristal (Products de Zoho). Rediseño 2026-12-03 (mockups "Inmuebles", "Detalle de inmueble" y
+// "Celular · Inmuebles"):
+//   - `/inventario`      -> franja de cifras de todo el inventario y una tarjeta "Inventario" con pestañas por estado
+//                            fiducia (con su conteo), selectores compactos, la tabla y el pie "Mostrando N de M";
+//   - `/inventario/:id`  -> detalle como ruta propia (cabecera, vinculados, cifras y variables por sección).
+// Una sola ruta decide cuál mostrar según haya `:id`, para que otras pantallas sigan enlazando directo a `/inventario/${id}`.
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Search, RefreshCw, Layers, MapPin, Building, Download } from 'lucide-react';
+import { Download, RefreshCw, Search, TriangleAlert } from 'lucide-react';
 import { BackLink } from '../../components/ui/BackLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
+import { Tabs } from '../../components/ui/Tabs.jsx';
 import { EstadoInventarioBadge } from '../../components/ui/EstadoInventarioBadge.jsx';
-import { EstadoFiduciaBadge } from '../../components/ui/EstadoFiduciaBadge.jsx';
-import { Field, TextInput } from '../../components/ui/Field.jsx';
-import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
-import { frentesDisponibles, torresDisponibles, podarSeleccion } from '../../utils/cascadaFiltros.js';
+import { EstadoFiduciaBadge, etiquetaEstadoFiducia } from '../../components/ui/EstadoFiduciaBadge.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { ErrorCarga, FilaEstado, VacioSinDatos, VacioSinResultados } from '../../components/estados/index.js';
+import { frentesDisponibles, torresDisponibles, podarSeleccion } from '../../utils/cascadaFiltros.js';
 import { SyncProgreso } from '../../components/SyncProgreso.jsx';
 import { useSyncControl, normalizarEstadoRunning } from '../../hooks/useSyncControl.js';
 import { useEstadoRetorno } from '../../hooks/useEstadoRetorno.js';
 import { listInventario, iniciarSyncInventario, getSyncStatusInventario } from '../../api/inventario.js';
 import { etiquetaEtapa } from '../../utils/etapas.js';
 import { InventarioDetalleContenido } from './InventarioDetalleContenido.jsx';
-import styles from '../negocios/NegociosPage.module.css';
+import { FiltroMultiple } from './FiltroMultiple.jsx';
+import { FilasCarga } from './FilasCarga.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import r from '../../components/ui/Registro.module.css';
+import l from './Listas.module.css';
 
 const PAGE_SIZE = 50;
+const COLUMNAS = 5;
 const FILTROS_VACIOS = { search: '', categoria: [], estado: [], estadoFiducia: [], etapa: [], frente: [], torre: [] };
+// Orden de las pestañas por estado fiducia (los que no estén aquí van al final).
+const ORDEN_PESTANAS = ['LIBRE', 'VENDIDO', 'VIP', 'EN_RETIRO', 'CEDIDO'];
+
+const n = (valor) => Number(valor ?? 0).toLocaleString('es-CO');
 
 // El campo `torre` de Zoho ya trae el proyecto ('Isla Laguna - Torre 1'): no repetirlo.
 function proyectoTorre(item) {
@@ -49,11 +55,12 @@ function InventarioLista() {
   const [pagina, setPagina] = useEstadoRetorno('inventario-list:pagina', 1);
   const [resultado, setResultado] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
   const [searchInput, setSearchInput] = useState(filtros.search);
   const debouncedSearch = useDebounce(searchInput);
 
   const [opciones, setOpciones] = useState({
-    categorias: [], estados: [], estadosFiducia: [], etapasDisponibles: [], frentesDisponibles: [], frentesPorEtapa: {}, torresPorFrente: {}, torresPorEtapaFrente: {},
+    categorias: [], estados: [], etapasDisponibles: [], frentesDisponibles: [], frentesPorEtapa: {}, torresPorFrente: {}, torresPorEtapaFrente: {},
   });
 
   useEffect(() => {
@@ -65,19 +72,21 @@ function InventarioLista() {
 
   const cargar = useCallback(async () => {
     setCargando(true);
+    setError(null);
     try {
       const res = await listInventario({ ...filtros, page: pagina, limit: PAGE_SIZE });
       setResultado(res.data);
       setOpciones((prev) => ({
         categorias: res.data.categorias ?? prev.categorias,
         estados: res.data.estados ?? prev.estados,
-        estadosFiducia: res.data.estadosFiducia ?? prev.estadosFiducia,
         etapasDisponibles: res.data.etapasDisponibles ?? prev.etapasDisponibles,
         frentesDisponibles: res.data.frentesDisponibles ?? prev.frentesDisponibles,
         frentesPorEtapa: res.data.frentesPorEtapa ?? prev.frentesPorEtapa,
         torresPorFrente: res.data.torresPorFrente ?? prev.torresPorFrente,
         torresPorEtapaFrente: res.data.torresPorEtapaFrente ?? prev.torresPorEtapaFrente,
       }));
+    } catch (err) {
+      setError(err.message);
     } finally {
       setCargando(false);
     }
@@ -105,7 +114,6 @@ function InventarioLista() {
     setPagina(1);
   }
 
-
   function limpiarFiltros() {
     setSearchInput('');
     setFiltros(FILTROS_VACIOS);
@@ -115,173 +123,182 @@ function InventarioLista() {
   const meta = resultado ?? {};
   const filas = meta.data ?? [];
   const total = meta.pagination?.total;
+  const resumen = meta.resumen;
+  const conteos = meta.conteosFiducia ?? {};
   const hayFiltros = Object.values(filtros).some((valor) => (Array.isArray(valor) ? valor.length > 0 : valor !== ''));
-  const sinInventario = !cargando && total === 0 && !hayFiltros;
+  const sinInventario = !cargando && !error && resumen?.total === 0;
   const frenteOptions = frentesDisponibles(opciones, filtros.etapa);
   const torreOptions = torresDisponibles(opciones, filtros.etapa, filtros.frente);
 
+  // Pestañas: atajos del filtro de estado fiducia. "Todos" = sin ese filtro; con varios elegidos (restaurados) ninguna queda activa.
+  const estadosPestana = Object.keys(conteos).sort((a, b) => {
+    const ia = ORDEN_PESTANAS.indexOf(a);
+    const ib = ORDEN_PESTANAS.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+  const totalPestanas = Object.values(conteos).reduce((suma, v) => suma + v, 0);
+  const vista = filtros.estadoFiducia.length === 0 ? 'todos' : filtros.estadoFiducia.length === 1 ? filtros.estadoFiducia[0] : null;
+  const irAVista = (clave) => actualizarFiltro('estadoFiducia', clave === 'todos' ? [] : [clave]);
+
+  const pct = (parte) => (resumen?.total ? `${Math.round((parte / resumen.total) * 100)} % del inventario` : null);
+  const cifras = resumen
+    ? [
+        { label: 'Inmuebles', valor: n(resumen.total), nota: `En ${n(resumen.frentes)} frentes y ${n(resumen.etapas)} etapas`, grande: true },
+        { label: 'Disponibles en el CRM', valor: n(resumen.disponiblesCrm), nota: pct(resumen.disponiblesCrm) },
+        { label: 'Vendidos en la fiducia', valor: n(resumen.vendidosFiducia), nota: 'Incluye prometidos, opcionados y escriturados', ir: 'VENDIDO' },
+        { label: 'Libres en la fiducia', valor: n(resumen.libresFiducia), nota: 'Sin negocio vigente', ir: 'LIBRE' },
+        {
+          label: 'Libres sin negocio vinculado',
+          valor: n(resumen.libresSinVinculo),
+          nota: resumen.libresSinVinculo > 0 ? 'Revisa el cruce con la fiducia' : 'Todos cruzados con la fiducia',
+          aviso: resumen.libresSinVinculo > 0,
+        },
+      ]
+    : [];
+
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Inmuebles</h1>
-          <p className={styles.subtitle}>Inventario de Baía Kristal (Zoho){total !== undefined && !sinInventario ? ` · ${total.toLocaleString('es-CO')} resultados` : ''}</p>
+    <div className={p.page}>
+      <div className={p.header}>
+        <div className={`${p.headerText} ${l.encabezadoTexto}`}>
+          <h1 className={p.title}>Inmuebles</h1>
+          <p className={p.subtitle}>El inventario de Baía Kristal que llega de Zoho, con el estado comercial de cada unidad en el CRM y su estado real en la fiducia.</p>
         </div>
-        <div className={styles.acciones}>
+        <div className={p.actions}>
           <Button variant="secondary" onClick={() => navigate('/inventario/exportar', { state: { filtros } })} disabled={sinInventario}>
-            <span className={styles.botonInterior}>
-              <Download size={14} aria-hidden="true" />
-              Exportar a Excel
-            </span>
+            <Download size={16} aria-hidden="true" />
+            Exportar a Excel
           </Button>
           {sync.corriendo ? (
             <SyncProgreso progreso={sync.progreso} recibidoEn={sync.recibidoEn} titulo="Sincronizando desde Zoho…" compacto />
           ) : (
             <Button variant="secondary" onClick={sync.ejecutar}>
-              <span className={styles.botonInterior}>
-                <RefreshCw size={14} aria-hidden="true" />
-                Sincronizar desde Zoho
-              </span>
+              <RefreshCw size={16} aria-hidden="true" />
+              Sincronizar desde Zoho
             </Button>
           )}
         </div>
       </div>
 
-      {syncError && <p className={styles.syncError}>{syncError}</p>}
+      {syncError && <p className={p.error}>{syncError}</p>}
 
+      {cifras.length > 0 && (
+        <section className={p.kpis} aria-label="Cifras">
+          {cifras.map((c) => {
+            const contenido = (
+              <>
+                <span className={p.kpiLabel}>{c.label}</span>
+                <span className={`${r.cifra} ${c.grande ? '' : r.cifraChica} ${c.aviso ? l.cifraAviso : ''}`}>{c.valor}</span>
+                {c.nota && <span className={`${r.kpiNota} ${c.aviso ? l.notaAviso : ''}`}>{c.nota}</span>}
+              </>
+            );
+            return c.ir ? (
+              <button key={c.label} type="button" className={`${p.kpi} ${l.kpiBoton}`} onClick={() => irAVista(c.ir)}>
+                {contenido}
+              </button>
+            ) : (
+              <div key={c.label} className={p.kpi}>
+                {contenido}
+              </div>
+            );
+          })}
+        </section>
+      )}
 
-      <div className={styles.filtros}>
-        <div className={styles.filtroBusqueda}>
-          <Field
-            label={
-              <span className={styles.labelConIcono}>
-                <Search size={13} />
-                Buscar
-              </span>
-            }
-          >
-            {(p) => <TextInput {...p} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Nombre, torre o referencia…" />}
-          </Field>
+      <section className={p.lista} aria-label="Inventario">
+        <div className={p.listaCabeza}>
+          <h2 className={p.listaTitulo}>Inventario</h2>
+          {estadosPestana.length > 0 && (
+            <Tabs
+              ariaLabel="Estado fiducia"
+              value={vista}
+              onChange={irAVista}
+              tabs={[
+                { key: 'todos', label: 'Todos', badge: n(totalPestanas) },
+                ...estadosPestana.map((e) => ({ key: e, label: etiquetaEstadoFiducia(e), badge: n(conteos[e]) })),
+              ]}
+            />
+          )}
         </div>
-        {opciones.etapasDisponibles.length > 0 && (
-          <Field
-            label={
-              <span className={styles.labelConIcono}>
-                <Layers size={13} />
-                Etapa
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={opciones.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={filtros.etapa} onChange={(v) => actualizarCascada('etapa', v)} placeholder="Todas las etapas" />
-            )}
-          </Field>
-        )}
-        {frenteOptions.length > 0 && (
-          <Field
-            label={
-              <span className={styles.labelConIcono}>
-                <MapPin size={13} />
-                Frente
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={frenteOptions} value={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} placeholder="Todos los frentes" />
-            )}
-          </Field>
-        )}
-        {filtros.frente.length > 0 && torreOptions.length > 0 && (
-          <Field
-            label={
-              <span className={styles.labelConIcono}>
-                <Building size={13} />
-                Torre
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas las torres" />
-            )}
-          </Field>
-        )}
-        {opciones.categorias.length > 0 && (
-          <Field label="Categoría">
-            {(p) => (
-              <MultiSelect {...p} options={opciones.categorias} value={filtros.categoria} onChange={(v) => actualizarFiltro('categoria', v)} placeholder="Todas las categorías" />
-            )}
-          </Field>
-        )}
-        {opciones.estados.length > 0 && (
-          <Field label="Estado CRM">
-            {(p) => (
-              <MultiSelect {...p} options={opciones.estados} value={filtros.estado} onChange={(v) => actualizarFiltro('estado', v)} placeholder="Todos los estados" />
-            )}
-          </Field>
-        )}
-        {opciones.estadosFiducia.length > 0 && (
-          <Field label="Estado fiducia">
-            {(p) => (
-              <MultiSelect {...p} options={opciones.estadosFiducia.map((e) => ({ value: e, label: e.replace(/_/g, ' ') }))} value={filtros.estadoFiducia ?? []} onChange={(v) => actualizarFiltro('estadoFiducia', v)} placeholder="Todos los estados" />
-            )}
-          </Field>
-        )}
-        {hayFiltros && (
-          <button type="button" className={styles.limpiar} onClick={limpiarFiltros}>
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
-      <div className={styles.tableWrap}>
-        {sinInventario ? (
-          <div className={styles.vacio}>
-            <p className={styles.vacioTitulo}>Sin inmuebles cargados</p>
-            <p className={styles.vacioTexto}>Usa "Sincronizar desde Zoho" para traer todos los inmuebles desde el módulo Products de Zoho.</p>
-          </div>
-        ) : (
-          <>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Inmueble</th>
-                  <th>Proyecto · Torre</th>
-                  <th>Categoría</th>
-                  <th>Estado CRM</th>
-                  <th>Estado fiducia</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cargando ? (
-                  <tr>
-                    <td colSpan={5} className={styles.mensaje}>Cargando…</td>
+        <div className={`${r.herramientas} ${l.herramientasMovil}`}>
+          <label className={`${r.buscador} ${l.buscador}`}>
+            <Search size={16} aria-hidden="true" />
+            <input type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Nombre, torre o referencia…" aria-label="Buscar inmuebles" />
+          </label>
+          {opciones.etapasDisponibles.length > 0 && (
+            <FiltroMultiple etiqueta="Etapa" todos="Todas" options={opciones.etapasDisponibles.map((et) => ({ value: et, label: etiquetaEtapa(et) }))} value={filtros.etapa} onChange={(v) => actualizarCascada('etapa', v)} />
+          )}
+          {frenteOptions.length > 0 && <FiltroMultiple etiqueta="Frente" options={frenteOptions} value={filtros.frente} onChange={(v) => actualizarCascada('frente', v)} />}
+          {filtros.frente.length > 0 && torreOptions.length > 0 && (
+            <FiltroMultiple etiqueta="Torre" todos="Todas" options={torreOptions.map((tr) => ({ value: tr, label: `Torre ${tr}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} />
+          )}
+          {opciones.categorias.length > 0 && <FiltroMultiple etiqueta="Categoría" todos="Todas" options={opciones.categorias} value={filtros.categoria} onChange={(v) => actualizarFiltro('categoria', v)} />}
+          {opciones.estados.length > 0 && <FiltroMultiple etiqueta="Estado CRM" options={opciones.estados} value={filtros.estado} onChange={(v) => actualizarFiltro('estado', v)} />}
+          {hayFiltros && (
+            <button type="button" className={r.limpiar} onClick={limpiarFiltros}>
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+
+        <p className={l.leyenda}>
+          <TriangleAlert size={14} aria-hidden="true" />
+          Libre sin negocio vinculado: puede estar libre de verdad o no haberse cruzado con la fiducia.
+        </p>
+
+        <div className={p.tableWrap}>
+          <table className={`${p.table} ${l.tarjetas}`}>
+            <thead>
+              <tr>
+                <th>Inmueble</th>
+                <th>Proyecto · Torre</th>
+                <th>Categoría</th>
+                <th>Estado CRM</th>
+                <th>Estado fiducia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {error ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <ErrorCarga titulo="No se pudo cargar la lista de inmuebles." mensaje={error} onReintentar={cargar} />
+                </FilaEstado>
+              ) : cargando && !resultado ? (
+                <FilasCarga columnas={COLUMNAS} />
+              ) : sinInventario ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <VacioSinDatos titulo="Todavía no hay inmuebles" texto='Usa "Sincronizar desde Zoho" para traer los inmuebles del módulo Products de Zoho.' />
+                </FilaEstado>
+              ) : filas.length === 0 ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <VacioSinResultados titulo="Ningún inmueble coincide con estos filtros" onLimpiar={limpiarFiltros} />
+                </FilaEstado>
+              ) : (
+                filas.map((item) => (
+                  <tr
+                    key={item.id}
+                    className={l.filaClicable}
+                    tabIndex={0}
+                    onClick={() => navigate(`/inventario/${item.id}`)}
+                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/inventario/${item.id}`)}
+                  >
+                    <td>
+                      <span className={l.dosLineas}>
+                        <span className={l.principal}>{item.nombre || '(sin nombre)'}</span>
+                        {item.piso && <span className={l.sub}>{item.piso}</span>}
+                      </span>
+                    </td>
+                    <td className={l.secundario} data-etiqueta="Proyecto · Torre">{proyectoTorre(item) || <span className={l.muted}>—</span>}</td>
+                    <td className={l.secundario} data-etiqueta="Categoría">{item.categoria || <span className={l.muted}>—</span>}</td>
+                    <td data-etiqueta="Estado CRM"><EstadoInventarioBadge estado={item.estado} /></td>
+                    <td data-etiqueta="Estado fiducia"><EstadoFiduciaBadge estado={item.estadoFiducia} libreSinVinculo={item.libreSinVinculo} /></td>
                   </tr>
-                ) : filas.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className={styles.mensaje}>Sin resultados para los filtros aplicados.</td>
-                  </tr>
-                ) : (
-                  filas.map((item) => (
-                    <tr key={item.id} className={styles.filaClicable} onClick={() => navigate(`/inventario/${item.id}`)}>
-                      <td>
-                        <div className={styles.celdaTitulo}>
-                          <span className={styles.nombre}>{item.nombre || '(sin nombre)'}</span>
-                          {item.piso && <span className={styles.detalleSec}>{item.piso}</span>}
-                        </div>
-                      </td>
-                      <td>{proyectoTorre(item) || <span className={styles.muted}>—</span>}</td>
-                      <td>{item.categoria || <span className={styles.muted}>—</span>}</td>
-                      <td><EstadoInventarioBadge estado={item.estado} /></td>
-                      <td><EstadoFiduciaBadge estado={item.estadoFiducia} libreSinVinculo={item.libreSinVinculo} /></td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-            {!cargando && total > 0 && <Pagination page={pagina} pageSize={PAGE_SIZE} total={total} onPageChange={setPagina} />}
-          </>
-        )}
-      </div>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        {!error && total > 0 && <Pagination page={pagina} pageSize={PAGE_SIZE} total={total} onPageChange={setPagina} sustantivo="inmuebles" singular="inmueble" />}
+      </section>
     </div>
   );
 }
@@ -290,7 +307,7 @@ export function InventarioPage() {
   const { id } = useParams();
   if (!id) return <InventarioLista />;
   return (
-    <div className={styles.page}>
+    <div className={p.page}>
       <BackLink to="/inventario">Inmuebles</BackLink>
       <InventarioDetalleContenido key={id} id={id} />
     </div>

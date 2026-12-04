@@ -1,41 +1,46 @@
-// ESTADO FIDUCIA: el estado del negocio vinculado en la fiducia, VIP (respeta el del CRM) o LIBRE, cada uno con su
-// color (utils/estadosFiducia.js). Un LIBRE sin negocio vinculado lleva una alerta pequeña (`libreSinVinculo`): puede
-// ser un inmueble realmente libre o uno que no se logró vincular con la fiducia.
+// ESTADO FIDUCIA: el estado del negocio vinculado en la fiducia, VIP (respeta el del CRM) o LIBRE. En pantalla usa los 5
+// tonos de la familia (rediseño 2026-12-03, mockups de Inmuebles y Encargos); los Excel exportados siguen con su color
+// propio por estado (utils/estadosFiducia.js). Un LIBRE sin negocio vinculado lleva una alerta pequeña (`libreSinVinculo`):
+// puede ser un inmueble realmente libre o uno que no se logró vincular con la fiducia.
 import { TriangleAlert } from 'lucide-react';
-import { tonoEstadoFiducia, estadoVisible } from '../../utils/estadosFiducia.js';
+import { Badge } from './Badge.jsx';
+import { estadoVisible } from '../../utils/estadosFiducia.js';
+
+const TONOS = {
+  VENDIDO: 'success',
+  PROMETIDO: 'success',
+  ESCRITURA_AUTORIZADA: 'success',
+  LIBRE: 'info',
+  OPCIONADO: 'info',
+  EN_RETIRO: 'warning',
+  DESISTIDO: 'danger',
+  CEDIDO: 'neutral',
+  VIP: 'neutral',
+};
+
+const clave = (estado) => String(estado ?? '').trim().toUpperCase().replace(/\s+/g, '_');
+
+// "ESCRITURA_AUTORIZADA" -> "Escritura autorizada"; "VIP" se queda en mayúsculas.
+export function etiquetaEstadoFiducia(estado) {
+  const texto = String(estado ?? '').replace(/_/g, ' ').trim();
+  if (clave(estado) === 'VIP') return 'VIP';
+  return texto.charAt(0).toUpperCase() + texto.slice(1).toLowerCase();
+}
+
+export const tonoBadgeFiducia = (estado) => TONOS[clave(estado)] ?? 'neutral';
 
 // `real`: muestra el estado real (el detalle); sin él, los listados agrupan PROMETIDO, OPCIONADO, ESCRITURA_AUTORIZADA y VENDIDO como VENDIDO.
 export function EstadoFiduciaBadge({ estado, libreSinVinculo, real = false }) {
   if (!estado) return null;
   const mostrado = real ? estado : estadoVisible(estado);
-  const tono = tonoEstadoFiducia(mostrado);
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '3px 10px',
-          borderRadius: 3,
-          fontFamily: 'var(--font-body)',
-          fontSize: 'var(--text-label-size)',
-          fontWeight: 'var(--text-label-weight)',
-          letterSpacing: 'var(--text-label-tracking)',
-          textTransform: 'uppercase',
-          whiteSpace: 'nowrap',
-          background: tono.bg,
-          color: tono.ink,
-        }}
-      >
-        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: tono.ink }} />
-        {String(mostrado).replace(/_/g, ' ')}
-      </span>
+      <Badge variant={tonoBadgeFiducia(mostrado)}>{etiquetaEstadoFiducia(mostrado)}</Badge>
       {libreSinVinculo && (
         <span
-          title="Sin negocio vinculado en la fiducia: se marca como LIBRE."
+          title="Sin negocio vinculado en la fiducia: se marca como libre."
           aria-label="Sin negocio vinculado en la fiducia"
-          style={{ display: 'inline-flex', color: 'var(--color-warning, #b45309)' }}
+          style={{ display: 'inline-flex', color: 'var(--color-warning-ink)' }}
         >
           <TriangleAlert size={14} aria-hidden="true" />
         </span>

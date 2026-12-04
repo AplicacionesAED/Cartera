@@ -1,26 +1,19 @@
-/* Pantalla "Exportar inmuebles": reutiliza el lenguaje del detalle (InventarioDetallePage.module.css: banner,
-   cifras, tarjeta y secciones) y agrega solo lo propio: casillas por sección y la barra de acciones. */
-
-.pagina {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  width: 100%;
-}
+/* Pantalla "Exportar inmuebles" (rediseño 2026-12-03): reutiliza el lenguaje del detalle (InventarioDetallePage.module.css:
+   tarjeta y secciones) y agrega solo lo propio: casillas por sección y la barra de acciones fija abajo. */
 
 .acciones {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  margin-left: auto;
+  gap: 14px;
 }
 
 .enlace {
   padding: 4px 2px;
   font: inherit;
-  font-size: var(--text-data-size);
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--color-primary);
+  text-decoration: none;
   background: none;
   border: none;
   cursor: pointer;
@@ -40,21 +33,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
+  gap: 16px;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
 }
 
 .conteoSeccion {
-  font-family: var(--font-body, inherit);
-  font-size: var(--text-label-size);
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--color-ink-muted);
 }
 
 .columnas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 0 var(--space-xl);
-  padding-left: var(--space-sm);
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 0 32px;
 }
 
 .columna {
@@ -65,29 +59,50 @@
   min-width: 0;
 }
 
-/* Barra de acciones fija al pie: siempre a la vista aunque la lista de columnas sea larga. */
+/* Barra de acciones fija al pie: siempre a la vista aunque la lista de columnas sea larga. También muestra el resultado
+   (verde) o el error (rojo) de la exportación. */
 .barra {
   position: sticky;
-  bottom: var(--space-md);
+  bottom: 16px;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  gap: 10px;
   padding: 12px 20px;
   background: #fff;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-brand-deep) 14%, transparent);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+}
+
+.barraExito {
+  border-color: color-mix(in srgb, var(--color-success-ink) 25%, white);
+  background: var(--color-success-surface);
+  color: var(--color-success-ink);
+}
+
+.barraError {
+  border-color: #fecdca;
+  background: var(--color-danger-surface);
+  color: var(--color-danger-ink);
 }
 
 .barraTexto {
-  margin-right: auto;
-  font-size: var(--text-data-size);
+  flex: 1 1 260px;
+  font-size: 0.875rem;
   color: var(--color-ink-secondary);
 }
 
-.botonInterior {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.barraTexto strong {
+  color: var(--color-ink);
+}
+
+.barraExito .barraTexto strong,
+.barraError .barraTexto strong {
+  color: inherit;
+}
+
+.barraDetalle {
+  color: var(--color-ink-secondary);
 }

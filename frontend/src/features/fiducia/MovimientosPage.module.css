@@ -1,80 +1,38 @@
-/* Extras de Movimientos (Baía Kristal y Oliv). Estructura de página, KPIs,
-   filtros y tabla salen de negocios/NegociosPage.module.css (importado como
-   `base`); acá solo está lo propio: chips de rango de fechas, la celda de
-   movimiento y el detalle expandible de una fila. Rediseño 2026-10-05. */
-
-.presets {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.presetsTitulo {
-  margin-right: 4px;
-  font-size: var(--text-label-size);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-}
+/* Movimientos fiduciarios (Baía Kristal) y de Oliv, y la tabla compartida con el detalle de un negocio. Rediseño 2026-12-03
+   (mockups "Movimientos", "Movimientos · Oliv" y "Celular · Movimientos"). La lista y la tabla salen de Pagina.module.css. */
 
 .chevronCol {
-  width: 36px;
-  padding-right: 0 !important;
+  width: 44px;
 }
 
 .chevron {
   color: var(--color-ink-muted);
-  transition: transform var(--duration-fast) var(--ease-standard);
+  transition: transform 0.15s ease;
 }
 
 .chevronAbierto {
   transform: rotate(90deg);
-  color: var(--color-primary);
 }
 
 .referencia {
-  font-family: var(--font-mono);
-  font-size: var(--text-label-size);
-  color: var(--color-ink-muted);
-}
-
-a.referencia {
+  font-weight: 600;
   color: var(--color-primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 a.referencia:hover {
-  color: var(--color-primary-hover, var(--color-primary));
+  text-decoration: underline;
 }
 
-.tipo {
-  display: inline-block;
-  max-width: 260px;
-  padding: 2px 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
-  border: 1px solid var(--color-border);
-  color: var(--color-ink-secondary);
-  font-size: var(--text-label-size);
-  font-weight: 600;
-  vertical-align: middle;
-}
-
-.valor {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  color: var(--color-ink);
-  white-space: nowrap;
+.subReferencia {
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
 }
 
 .enlaceTabla {
-  color: var(--color-primary);
   font-weight: 600;
+  color: var(--color-primary);
   text-decoration: none;
 }
 
@@ -83,55 +41,82 @@ a.referencia:hover {
 }
 
 .nombreLargo {
-  max-width: 280px;
+  display: inline-block;
+  max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .extra {
   margin-left: 6px;
+  font-weight: 500;
   color: var(--color-ink-muted);
-  font-size: var(--text-label-size);
 }
 
-/* Detalle de una fila */
-.filaExpandida > td {
-  padding: 0 !important;
-  background: var(--color-surface);
+/* Tipo de movimiento / concepto: etiqueta gris. */
+.tipo {
+  display: inline-block;
+  max-width: 220px;
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  border-radius: 6px;
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.valor {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+.valorNegativo {
+  color: var(--color-danger-ink);
+}
+
+/* Fila expandida: "Detalle del movimiento" con todos los campos. */
+.filaExpandida td {
+  background: var(--color-surface) !important;
 }
 
 .detalle {
-  padding: 20px 28px 24px 52px;
+  padding: 4px 0 8px;
 }
 
 .detalleTitulo {
-  margin: 0 0 var(--space-md);
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--color-ink);
+  color: var(--color-ink-secondary);
 }
 
 .gridExpandido {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-md) var(--space-lg);
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px 24px;
 }
 
 .miniLabel {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 0 0 2px;
-  font-size: var(--text-label-size);
-  font-weight: 600;
+  margin: 0;
+  font-size: 0.75rem;
   color: var(--color-ink-muted);
 }
 
 .miniValor {
-  margin: 0;
-  font-size: var(--text-data-size);
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
@@ -141,45 +126,167 @@ a.referencia:hover {
 }
 
 .sinDato {
-  color: var(--color-border-strong);
+  color: var(--color-ink-muted);
 }
 
-/* Menú Exportar (movimientos e informes) y ventana del informe de desistidos. */
+/* Menú del botón Exportar. */
+.exportWrap {
+  position: relative;
+}
+
 .menuExportar {
-  min-width: 290px;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 330px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16);
 }
 
 .menuSeccion {
-  margin: 8px 12px 4px;
-  font-size: var(--text-label-size);
+  margin: 0;
+  padding: 8px 10px 4px;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--color-ink-muted);
 }
 
-.menuSeccion:first-child {
-  margin-top: 4px;
+.menuOpcion {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.menuOpcion:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.menuOpcion:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .menuTitulo {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .menuDesc {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--text-label-size);
+  font-size: 0.8125rem;
   color: var(--color-ink-muted);
 }
 
+/* Panel del filtro de fecha contable. */
+.rangoFechas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rangoFechas label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+}
+
+.rangoFechas input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.rangoAcciones {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.enlace {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* Celular: movimientos agrupados por fecha en tarjetas (mockup "Celular · Movimientos"). */
+.movil {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .escritorio {
+    display: none;
+  }
+
+  .movil {
+    display: block;
+  }
+}
+
+.grupoFecha {
+  margin: 0;
+  padding: 12px 16px 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.tarjetaMov {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+  color: inherit;
+  text-decoration: none;
+}
+
+.tarjetaMovTexto {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.tarjetaMovTexto > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ventana del informe de desistidos. */
 .informeCampos {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: 16px;
   min-width: min(340px, 80vw);
 }
 
@@ -202,7 +309,7 @@ a.referencia:hover {
 
 .informeFormato {
   display: flex;
-  gap: var(--space-lg);
+  gap: 24px;
   margin: 0;
   padding: 0;
   border: none;

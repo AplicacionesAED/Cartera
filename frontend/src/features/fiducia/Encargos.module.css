@@ -1,38 +1,32 @@
-/* Extras de Encargos (Baía Kristal y Oliv). La estructura de página, la tabla, los
-   KPIs y las etiquetas salen de negocios/NegociosPage.module.css (importado como
-   `base`); acá solo está lo propio: zona de importación, etiquetas de hojas,
-   edición en línea y el visor de hojas. Rediseño 2026-10-05. */
+/* Encargos (Baía Kristal y Oliv), ficha del encargo y hojas del Excel. Rediseño 2026-12-03 (mockups "Encargos", "Encargos ·
+   Oliv", "Ficha del encargo", "Hojas del Excel" y "Visor de hoja"). La lista y la tabla salen de Pagina.module.css; las
+   celdas comunes de Listas.module.css (inventario). */
 
-.hiddenInput {
-  display: none;
-}
-
-/* --- zona de importación --- */
-
+/* Zona de importación: tarjeta blanca con borde punteado, icono, texto y el botón. */
 .dropzone {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-lg);
+  gap: 16px;
   padding: 20px 24px;
   background: #fff;
-  border: 2px dashed var(--color-border-strong);
+  border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-lg);
-  transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .dropzoneActiva {
   border-color: var(--color-primary);
-  background: var(--color-info-surface);
+  background: color-mix(in srgb, var(--color-primary) 4%, #fff);
 }
 
 .dropzoneIcono {
   display: grid;
   place-items: center;
+  flex: none;
   width: 48px;
   height: 48px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   background: var(--color-info-surface);
   color: var(--color-primary);
 }
@@ -44,40 +38,73 @@
 
 .dropzoneTitulo {
   margin: 0;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--color-ink);
 }
 
 .dropzoneAyuda {
   margin: 2px 0 0;
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
+  color: var(--color-ink-secondary);
+  font-size: 0.875rem;
 }
 
 .dropzoneControles {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: var(--space-md);
+  gap: 12px;
 }
 
-.resultadosSubida {
+.campoFecha {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-secondary);
+}
+
+.campoFecha input,
+.campo {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+}
+
+.hiddenInput {
+  display: none;
+}
+
+/* Resultado de la última importación. */
+.resultados {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: var(--space-md) var(--space-lg);
+  padding: 16px 22px;
   background: #fff;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+
+.resultadosTitulo {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
 }
 
 .resultadoOk,
 .resultadoError {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 8px;
   margin: 0;
-  font-size: var(--text-data-size);
+  font-size: 0.875rem;
 }
 
 .resultadoOk {
@@ -88,178 +115,83 @@
   color: var(--color-danger-ink);
 }
 
-/* --- tabla --- */
-
-.encargoCelda {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  min-width: 240px;
+.resultadoDetalle {
+  color: var(--color-ink-secondary);
 }
 
-.archivoIcono {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-}
-
-.enlace {
-  color: var(--color-ink);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.enlace:hover {
-  color: var(--color-primary);
-  text-decoration: underline;
-}
-
-.codigoBadge {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-size: var(--text-label-size);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.filaCodigo {
+/* Nombre del encargo con su código y la descripción del proyecto. */
+.encargoNombre {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: 2px;
-}
-
-.descripcionProyecto {
-  font-size: var(--text-label-size);
-  color: var(--color-ink-muted);
+  gap: 8px;
+  font-weight: 600;
+  color: var(--color-ink);
 }
 
 .archivoNombre {
-  max-width: 170px;
+  display: block;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-ink-secondary);
 }
 
-.hojasBadges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.hojaBadge {
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
-  border: 1px solid var(--color-border);
-  color: var(--color-ink-secondary);
-  font-size: var(--text-label-size);
-  font-weight: 600;
-}
-
-.fecha {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-secondary);
-}
-
-.fechaCorta {
-  min-width: 120px;
-  max-width: 150px;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-secondary);
-}
-
-.accionesCol {
-  width: 1%;
-  white-space: nowrap;
-}
-
-.acciones {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
-.iconButton {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-primary);
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-.iconButton:hover:not(:disabled) {
-  background: var(--color-info-surface);
-}
-
-.iconButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.iconButtonDanger {
+.notaPie {
+  margin: 0;
+  font-size: 0.8125rem;
   color: var(--color-ink-muted);
 }
 
-.iconButtonDanger:hover:not(:disabled) {
+/* Campos del diálogo de edición. */
+.formEditar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: min(420px, 80vw);
+}
+
+.formEditar label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.formError {
+  margin: 0;
+  color: var(--color-danger-ink);
+  font-size: 0.875rem;
+}
+
+.botonPeligro {
+  color: var(--color-danger-ink);
+  border-color: #fda29b;
+}
+
+.botonPeligro:hover:not(:disabled) {
   background: var(--color-danger-surface);
   color: var(--color-danger-ink);
 }
 
-.editForm {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.editAcciones {
-  display: flex;
-  gap: var(--space-sm);
-}
-
-/* --- unidades de un encargo --- */
-
-.tipoUnidad {
-  font-size: var(--text-label-size);
-  color: var(--color-ink-muted);
-  text-transform: capitalize;
-}
-
-.idComprador {
-  font-size: var(--text-label-size);
-  color: var(--color-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* --- visor de hoja --- */
-
+/* Visor de una hoja: tabla ancha con scroll horizontal dentro de la tarjeta. */
 .visorWrap {
-  max-height: 68vh;
   overflow: auto;
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  max-height: calc(100vh - 300px);
+  min-height: 160px;
 }
 
-.visorWrap thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.visorWrap td {
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.ayudaLista {
+  margin: 0;
+  padding: 0 22px 14px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
 }

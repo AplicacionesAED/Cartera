@@ -12,19 +12,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, Download, FileX2, ChevronDown } from 'lucide-react';
 import ExcelJS from 'exceljs';
 import { Button } from '../../components/ui/Button.jsx';
-import { Field, TextInput, Select } from '../../components/ui/Field.jsx';
-import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
+import { Tabs } from '../../components/ui/Tabs.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { ErrorCarga, FilaEstado, VacioSinDatos, VacioSinResultados } from '../../components/estados/index.js';
 import { listMovimientosNegocios, exportMovimientosNegocios } from '../../api/negocios.js';
 import { filtrarKeysMovimiento } from '../../utils/columnasExcluidas.js';
 import { descripcionProyecto, obtenerProyecto } from '../../utils/proyectos.js';
 import { etiquetaCampoMovimiento, valorCampoMovimiento } from '../../utils/movimientoCampos.js';
-import base from '../negocios/NegociosPage.module.css';
+import p from '../../components/ui/Pagina.module.css';
+import r from '../../components/ui/Registro.module.css';
+import l from '../inventario/Listas.module.css';
 import styles from './MovimientosPage.module.css';
-import { MovimientosTabla, formatCell, cleanNombre, shortFideicomiso } from './MovimientosTabla.jsx';
+import { MovimientoRow, MovimientosTarjetas, formatCell, cleanNombre, shortFideicomiso } from './MovimientosTabla.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { SelectorMes, etiquetaMesLarga } from '../../components/ui/SelectorMes.jsx';
-import { CampoMes } from '../../components/ui/CampoMes.jsx';
+import { FiltroMultiple } from '../inventario/FiltroMultiple.jsx';
+import { FiltroDesplegable } from '../inventario/FiltroDesplegable.jsx';
+import { FilasCarga } from '../inventario/FilasCarga.jsx';
+import { fechaCorta } from './HojasVistas.jsx';
 import { TIPO_DESISTIMIENTO, etiquetaMes, mesDeFecha, exportarInformeDesistidosExcel, exportarInformeDesistidosPdf } from './informeDesistidos.js';
 
 function useDebounce(value, delay = 350) {
@@ -38,10 +43,11 @@ function useDebounce(value, delay = 350) {
 
 const PRESETS = [
   { label: 'Último mes', months: 1 },
-  { label: 'Últimos 3 meses', months: 3 },
-  { label: 'Últimos 6 meses', months: 6 },
+  { label: '3 meses', months: 3 },
+  { label: '6 meses', months: 6 },
   { label: 'Último año', months: 12 },
 ];
+const COLUMNAS = 7;
 
 // Ventana del informe mensual de desistidos: elige el mes (solo los que tienen desistidos) y el formato; baja solo los
 // movimientos DESISTIMIENTOS de ese mes. Trae todos los desistimientos una vez al abrirse, para saber qué meses tienen
@@ -147,23 +153,21 @@ function MenuExportar({ onExportMovimientos, exportando, sinResultados, total })
   }, [abierto]);
 
   return (
-    <div className={base.exportWrap} ref={ref}>
+    <div className={styles.exportWrap} ref={ref}>
       <Button variant="secondary" onClick={() => setAbierto((a) => !a)} disabled={exportando} aria-haspopup="menu" aria-expanded={abierto}>
-        <span className={base.botonInterior}>
-          <Download size={14} aria-hidden="true" />
-          {exportando ? 'Exportando…' : 'Exportar'}
-          <ChevronDown size={14} aria-hidden="true" />
-        </span>
+        <Download size={16} aria-hidden="true" />
+        {exportando ? 'Exportando…' : 'Exportar'}
+        <ChevronDown size={14} aria-hidden="true" />
       </Button>
       {abierto && (
-        <div className={`${base.exportMenu} ${styles.menuExportar}`} role="menu">
+        <div className={styles.menuExportar} role="menu">
           <p className={styles.menuSeccion}>Movimientos</p>
-          <button type="button" role="menuitem" className={base.exportOption} disabled={sinResultados} onClick={() => { setAbierto(false); onExportMovimientos(); }}>
+          <button type="button" role="menuitem" className={styles.menuOpcion} disabled={sinResultados} onClick={() => { setAbierto(false); onExportMovimientos(); }}>
             <span className={styles.menuTitulo}>Excel con los filtros actuales</span>
             <span className={styles.menuDesc}>{total != null ? `${total.toLocaleString('es-CO')} movimientos` : 'Todos los movimientos filtrados'}</span>
           </button>
           <p className={styles.menuSeccion}>Informes</p>
-          <button type="button" role="menuitem" className={base.exportOption} onClick={() => { setAbierto(false); setInformeAbierto(true); }}>
+          <button type="button" role="menuitem" className={styles.menuOpcion} onClick={() => { setAbierto(false); setInformeAbierto(true); }}>
             <span className={styles.menuTitulo}><FileX2 size={14} aria-hidden="true" /> Informe de desistidos del mes…</span>
             <span className={styles.menuDesc}>Resumen por negocio y detalle, en Excel o PDF</span>
           </button>
@@ -183,6 +187,7 @@ function rangoDeMes(mes) {
 export function MovimientosPage() {
   const [resultado, setResultado] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
   const [pagina, setPagina] = useState(1);
   const [exportando, setExportando] = useState(false);
 
@@ -201,8 +206,10 @@ export function MovimientosPage() {
   const cargar = useCallback((p = 1) => {
     const { debouncedSearch: s, fideicomisoFilter: f, estadoFilter: e, tipoMovFilter: tm, fechaDesde: fd, fechaHasta: fh } = filtrosRef.current;
     setCargando(true);
+    setError(null);
     listMovimientosNegocios({ search: s, fideicomiso: f, estado: e, tipoMovimiento: tm, fechaDesde: fd, fechaHasta: fh, page: p, limit: 50 })
       .then((res) => { setResultado(res.data); setPagina(p); })
+      .catch((err) => setError(err.message))
       .finally(() => setCargando(false));
   }, []);
 
@@ -309,119 +316,145 @@ export function MovimientosPage() {
   const estados = resultado?.estados || [];
   const tiposMov = resultado?.tiposMovimiento || [];
 
+  function aplicarPreset(months) {
+    const now = new Date();
+    const hasta = now.toISOString().slice(0, 10);
+    const desde = new Date(now.getFullYear(), now.getMonth() - months, now.getDate()).toISOString().slice(0, 10);
+    setFechaDesde(desde);
+    setFechaHasta(hasta);
+    setDatePreset(String(months));
+  }
+
+  const textoFecha = fechaDesde || fechaHasta ? [fechaCorta(fechaDesde) ?? '…', fechaCorta(fechaHasta) ?? 'hoy'].join(' – ') : 'Todas';
+  const sinMovimientos = !error && resultado && !hasFilters && movimientos.length === 0;
+
   return (
-    <div className={base.page}>
-      <div className={base.header}>
-        <div>
-          <h1 className={base.title}>Movimientos fiduciarios</h1>
-          <p className={base.subtitle}>
-            Todos los movimientos de los encargos de Baía Kristal{pagination ? ` · ${pagination.total.toLocaleString('es-CO')} resultados` : ''}
-          </p>
+    <div className={p.page}>
+      <div className={p.header}>
+        <div className={`${p.headerText} ${l.encabezadoTexto}`}>
+          <h1 className={p.title}>Movimientos fiduciarios</h1>
+          <p className={p.subtitle}>Todos los movimientos de los encargos de Baía Kristal, cada uno con su negocio, su unidad y su comprador. Abre una fila para ver todos los campos que trae la fiducia.</p>
         </div>
-        <div className={base.acciones}>
+        <div className={p.actions}>
           <MenuExportar onExportMovimientos={handleExport} exportando={exportando} sinResultados={!pagination || pagination.total === 0} total={pagination?.total} />
         </div>
       </div>
 
-      <div className={base.filtros}>
-        <div className={base.filtroBusqueda}>
-          <Field
-            label={
-              <span className={base.labelConIcono}>
-                <Search size={13} />
-                Buscar
-              </span>
-            }
-          >
-            {(p) => <TextInput {...p} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Referencia, comprador, cédula, ID o nomenclatura…" />}
-          </Field>
+      <section className={p.lista} aria-label="Movimientos">
+        <div className={p.listaCabeza}>
+          <h2 className={p.listaTitulo}>Movimientos</h2>
+          <Tabs
+            ariaLabel="Rango rápido de fecha contable"
+            value={datePreset || null}
+            onChange={(k) => aplicarPreset(Number(k))}
+            tabs={PRESETS.map(({ label, months }) => ({ key: String(months), label }))}
+          />
         </div>
-        {fideicomisos.length > 0 && (
-          <Field label="Proyecto / Fideicomiso">
-            {(p) => (
-              <MultiSelect
-                {...p}
-                options={fideicomisos.map((f) => {
-                  const match = String(f).match(/^(\d{4,6})/);
-                  const desc = match ? descripcionProyecto(match[1]) : null;
-                  return { value: f, label: desc || shortFideicomiso(f) };
-                })}
-                value={fideicomisoFilter}
-                onChange={setFideicomisoFilter}
-                placeholder="Todos los proyectos"
+
+        <div className={`${r.herramientas} ${l.herramientasMovil}`}>
+          <label className={`${r.buscador} ${l.buscador}`}>
+            <Search size={16} aria-hidden="true" />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Referencia, comprador, cédula, ID o nomenclatura…" aria-label="Buscar movimientos" />
+          </label>
+          {fideicomisos.length > 0 && (
+            <FiltroMultiple
+              etiqueta="Proyecto"
+              options={fideicomisos.map((f) => {
+                const match = String(f).match(/^(\d{4,6})/);
+                const desc = match ? descripcionProyecto(match[1]) : null;
+                return { value: f, label: desc || shortFideicomiso(f) };
+              })}
+              value={fideicomisoFilter}
+              onChange={setFideicomisoFilter}
+            />
+          )}
+          {estados.length > 0 && <FiltroMultiple etiqueta="Estado del negocio" options={estados} value={estadoFilter} onChange={setEstadoFilter} />}
+          {tiposMov.length > 0 && <FiltroMultiple etiqueta="Tipo de movimiento" options={tiposMov} value={tipoMovFilter} onChange={setTipoMovFilter} />}
+          <FiltroDesplegable etiqueta="Fecha contable" valor={textoFecha} activo={Boolean(fechaDesde || fechaHasta)}>
+            {(cerrar) => (
+              <div className={styles.rangoFechas}>
+                <label>
+                  Desde
+                  <input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setDatePreset(''); }} />
+                </label>
+                <label>
+                  Hasta
+                  <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setDatePreset(''); }} />
+                </label>
+                <div className={styles.rangoAcciones}>
+                  <button type="button" className={styles.enlace} onClick={() => { setFechaDesde(''); setFechaHasta(''); setDatePreset(''); }} disabled={!fechaDesde && !fechaHasta}>
+                    Quitar fechas
+                  </button>
+                  <button type="button" className={styles.enlace} onClick={cerrar}>
+                    Listo
+                  </button>
+                </div>
+              </div>
+            )}
+          </FiltroDesplegable>
+          <FiltroDesplegable etiqueta="Mes" valor={mesCompleto ? etiquetaMesLarga(mesCompleto) : 'Elegir'} activo={Boolean(mesCompleto)}>
+            {(cerrar) => (
+              <SelectorMes
+                value={mesCompleto}
+                maxMes={new Date().toISOString().slice(0, 7)}
+                onChange={(m) => { const rg = rangoDeMes(m); setFechaDesde(rg.desde); setFechaHasta(rg.hasta); setDatePreset(''); cerrar(); }}
               />
             )}
-          </Field>
-        )}
-        {estados.length > 0 && (
-          <Field label="Estado del negocio">
-            {(p) => (
-              <MultiSelect {...p} options={estados} value={estadoFilter} onChange={setEstadoFilter} placeholder="Todos los estados" />
-            )}
-          </Field>
-        )}
-        {tiposMov.length > 0 && (
-          <Field label="Tipo de movimiento">
-            {(p) => (
-              <MultiSelect {...p} options={tiposMov} value={tipoMovFilter} onChange={setTipoMovFilter} placeholder="Todos los tipos" />
-            )}
-          </Field>
-        )}
-        <Field label="Fecha contable desde">
-          {(p) => <TextInput {...p} type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setDatePreset(''); }} />}
-        </Field>
-        <Field label="Fecha contable hasta">
-          {(p) => <TextInput {...p} type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setDatePreset(''); }} />}
-        </Field>
-        <div className={styles.presets}>
-          <span className={styles.presetsTitulo}>Rango rápido</span>
-          <CampoMes
-            value={mesCompleto}
-            maxMes={new Date().toISOString().slice(0, 7)}
-            placeholder="Mes completo"
-            etiqueta={etiquetaMesLarga}
-            onChange={(m) => { const r = rangoDeMes(m); setFechaDesde(r.desde); setFechaHasta(r.hasta); setDatePreset(''); }}
-          />
-          {PRESETS.map(({ label, months }) => (
-            <button
-              key={months}
-              type="button"
-              className={`${base.chip} ${datePreset === String(months) ? base.chipActivo : ''}`}
-              onClick={() => {
-                const now = new Date();
-                const hasta = now.toISOString().slice(0, 10);
-                const desde = new Date(now.getFullYear(), now.getMonth() - months, now.getDate()).toISOString().slice(0, 10);
-                setFechaDesde(desde);
-                setFechaHasta(hasta);
-                setDatePreset(String(months));
-              }}
-            >
-              {label}
+          </FiltroDesplegable>
+          {hasFilters && (
+            <button type="button" className={r.limpiar} onClick={clearAll}>
+              Limpiar filtros
             </button>
-          ))}
+          )}
         </div>
-        {hasFilters && (
-          <button type="button" className={base.limpiar} onClick={clearAll}>
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
-      <div className={base.tableWrap}>
-        {cargando && !resultado ? (
-          <p className={base.mensaje}>Cargando…</p>
-        ) : movimientos.length === 0 ? (
-          <div className={base.vacio}>
-            <p className={base.vacioTitulo}>Sin movimientos</p>
-            <p className={base.vacioTexto}>{hasFilters ? 'Ajusta los filtros para ver resultados.' : 'Sincroniza los datos desde el módulo Negocios.'}</p>
+        <div className={`${p.tableWrap} ${movimientos.length > 0 ? styles.escritorio : ''}`}>
+          <table className={p.table}>
+            <thead>
+              <tr>
+                <th className={styles.chevronCol} />
+                <th>Fecha</th>
+                <th>Referencia de recaudo</th>
+                <th>Comprador</th>
+                <th>Unidad</th>
+                <th>Tipo de movimiento</th>
+                <th className={p.num}>Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {error ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <ErrorCarga titulo="No se pudo cargar la lista de movimientos." mensaje={error} onReintentar={() => cargar(pagina)} />
+                </FilaEstado>
+              ) : cargando && !resultado ? (
+                <FilasCarga columnas={COLUMNAS} />
+              ) : sinMovimientos ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <VacioSinDatos titulo="Todavía no hay movimientos" texto="Se cargan al reconstruir los negocios desde la fiducia, en Negocios." />
+                </FilaEstado>
+              ) : movimientos.length === 0 ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <VacioSinResultados
+                    titulo={mesCompleto ? `Sin movimientos en ${etiquetaMesLarga(mesCompleto).toLowerCase()}` : 'Ningún movimiento coincide con estos filtros'}
+                    texto="Prueba con otro periodo o quita algún filtro."
+                    onLimpiar={clearAll}
+                  />
+                </FilaEstado>
+              ) : (
+                movimientos.map((mov) => <MovimientoRow key={mov.id} mov={mov} />)
+              )}
+            </tbody>
+          </table>
+        </div>
+        {movimientos.length > 0 && (
+          <div className={styles.movil}>
+            <MovimientosTarjetas movimientos={movimientos} />
           </div>
-        ) : (
-          <>
-            <MovimientosTabla movimientos={movimientos} />
-            {pagination && <Pagination page={pagina} pageSize={pagination.limit} total={pagination.total} onPageChange={cargar} />}
-          </>
         )}
-      </div>
+        {!error && pagination && pagination.total > 0 && (
+          <Pagination page={pagina} pageSize={pagination.limit} total={pagination.total} onPageChange={cargar} sustantivo="movimientos" singular="movimiento" />
+        )}
+      </section>
     </div>
   );
 }

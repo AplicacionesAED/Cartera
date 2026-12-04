@@ -162,7 +162,10 @@ async function listNomenclaturas(encargoId, { search, page = 1, limit = 50 }) {
   const total = itemsOrdenados.length;
   const paginated = itemsOrdenados.slice((pageNum - 1) * limitNum, pageNum * limitNum);
 
-  return { data: paginated, pagination: { total, page: pageNum, limit: limitNum, totalPages: Math.ceil(total / limitNum) } };
+  // Franja de cifras de la ficha del encargo: movimientos de todas las unidades encontradas (no solo de la página).
+  const totalMovimientos = items.reduce((suma, it) => suma + (it.totalMovimientos || 0), 0);
+
+  return { data: paginated, pagination: { total, page: pageNum, limit: limitNum, totalPages: Math.ceil(total / limitNum) }, totalMovimientos };
 }
 
 // Detalle de una unidad (apartamento) por Referencia -- clave única de

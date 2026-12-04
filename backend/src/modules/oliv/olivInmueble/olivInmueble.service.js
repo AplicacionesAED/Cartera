@@ -3,7 +3,7 @@
 // `torre` como propiedad plana (no una expresión JSONB compuesta como
 // `Proyecto_Torre` en Zoho), así que los filtros son directos.
 const { lista } = require('../../../utils/filtros');
-const { Op } = require('sequelize');
+const { Op, fn, col } = require('sequelize');
 const ApiError = require('../../../utils/ApiError');
 const OlivInmueble = require('./olivInmueble.model');
 
@@ -38,19 +38,20 @@ function _mapDetalle(row) {
 }
 
 async function list({ search, torre, categoria, estado, page = 1, limit = 50 }) {
-  const where = {};
-  if (lista(torre).length) where.torre = { [Op.in]: lista(torre) };
-  if (lista(categoria).length) where.categoria = { [Op.in]: lista(categoria) };
-  if (lista(estado).length) where.estado = { [Op.in]: lista(estado) };
+  // `whereBase`: todos los filtros menos el de estado (lo usan los conteos de las pestañas por estado).
+  const whereBase = {};
+  if (lista(torre).length) whereBase.torre = { [Op.in]: lista(torre) };
+  if (lista(categoria).length) whereBase.categoria = { [Op.in]: lista(categoria) };
   if (search) {
     const like = `%${String(search).replace(/[\\%_]/g, (o) => `\\${o}`)}%`;
-    where[Op.or] = [{ codigo_unidad: { [Op.iLike]: like } }, { torre: { [Op.iLike]: like } }];
+    whereBase[Op.or] = [{ codigo_unidad: { [Op.iLike]: like } }, { torre: { [Op.iLike]: like } }];
   }
+  const where = lista(estado).length ? { ...whereBase, estado: { [Op.in]: lista(estado) } } : whereBase;
 
   const pageNum = Math.max(1, Number(page) || 1);
   const limitNum = Math.min(200, Math.max(1, Number(limit) || 50));
 
-  const [{ rows, count }, torres, categorias, estados] = await Promise.all([
+  const [{ rows, count }, torres, categorias, estados, conteosRows, resumenRows, torresTotal] = await Promise.all([
     OlivInmueble.findAndCountAll({
       where,
       offset: (pageNum - 1) * limitNum,
@@ -60,7 +61,12 @@ async function list({ search, torre, categoria, estado, page = 1, limit = 50 }) 
     OlivInmueble.findAll({ attributes: ['torre'], group: 'torre', where: { torre: { [Op.ne]: null } }, raw: true }),
     OlivInmueble.findAll({ attributes: ['categoria'], group: 'categoria', where: { categoria: { [Op.ne]: null } }, raw: true }),
     OlivInmueble.findAll({ attributes: ['estado'], group: 'estado', where: { estado: { [Op.ne]: null } }, raw: true }),
+    OlivInmueble.findAll({ attributes: ['estado', [fn('COUNT', col('id')), 'total']], group: 'estado', where: whereBase, raw: true }),
+    // Franja de cifras: todas las unidades, sin filtros.
+    OlivInmueble.findAll({ attributes: ['estado', [fn('COUNT', col('id')), 'total']], group: 'estado', raw: true }),
+    OlivInmueble.count({ distinct: true, col: 'torre' }),
   ]);
+  const porEstadoTotal = Object.fromEntries(resumenRows.filter((f) => f.estado).map((f) => [f.estado, Number(f.total)]));
 
   return {
     data: rows.map(_mapItem),
@@ -68,6 +74,12 @@ async function list({ search, torre, categoria, estado, page = 1, limit = 50 }) 
     torres: torres.map((t) => t.torre).sort(),
     categorias: categorias.map((o) => o.categoria).sort(),
     estados: estados.map((e) => e.estado).sort(),
+    conteosEstado: Object.fromEntries(conteosRows.filter((f) => f.estado).map((f) => [f.estado, Number(f.total)])),
+    resumen: {
+      total: resumenRows.reduce((suma, f) => suma + Number(f.total), 0),
+      porEstado: porEstadoTotal,
+      torres: torresTotal,
+    },
   };
 }
 

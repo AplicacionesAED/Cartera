@@ -1,0 +1,84 @@
+/* Selector compacto "Etiqueta: valor" de 40 px (mockups de la familia). El panel desplegable sale de MultiSelect.module.css. */
+.wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  max-width: 260px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.boton:hover {
+  background: var(--color-surface);
+}
+
+.boton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.activo,
+.activo:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-border-input));
+  background: color-mix(in srgb, var(--color-primary) 5%, #fff);
+}
+
+.etiqueta {
+  flex: none;
+}
+
+.valor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.activo .valor {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.flecha {
+  flex: none;
+  margin-left: 2px;
+  color: var(--color-ink-muted);
+}
+
+.buscar {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+/* Panel libre de FiltroDesplegable (fechas, mes). */
+.panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: max-content;
+  max-width: min(360px, 90vw);
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16);
+}

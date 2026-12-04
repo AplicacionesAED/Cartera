@@ -1,21 +1,20 @@
-// Inmuebles de Oliv (objeto Unidades de HubSpot). Mismo rediseño que Baía Kristal
-// (ver inventario/InventarioPage.jsx):
-//   - `/oliv/inmuebles`      -> página de lista a ancho completo (chips de estado,
-//                               filtros y tabla);
+// Inmuebles de Oliv (objeto Unidades de HubSpot). Mismo rediseño que Baía Kristal (2026-12-03, mockups "Inmuebles · Oliv" y
+// "Detalle de inmueble · Oliv", ver inventario/InventarioPage.jsx):
+//   - `/oliv/inmuebles`      -> franja de cifras de todas las unidades y una tarjeta "Unidades" con pestañas por estado de
+//                               HubSpot (con su conteo), selectores compactos, la tabla y el pie "Mostrando N de M";
 //   - `/oliv/inmuebles/:id`  -> detalle como ruta propia.
-// Sin jerarquía Etapa->Frente->Torre: el objeto Unidades de HubSpot ya trae
-// `torre` como propiedad plana, así que los filtros son directos (Torre,
-// Categoría, Estado, más búsqueda). Conserva "Exportar a Excel" (respeta los
+// Sin jerarquía Etapa->Frente->Torre: el objeto Unidades de HubSpot ya trae `torre` como propiedad plana, así que los
+// filtros son directos (Torre, Categoría, Estado por las pestañas, más búsqueda). Conserva "Exportar a Excel" (respeta los
 // filtros aplicados).
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Search, Building, Download } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import { BackLink } from '../../components/ui/BackLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
+import { Tabs } from '../../components/ui/Tabs.jsx';
 import { EstadoInventarioBadge } from '../../components/ui/EstadoInventarioBadge.jsx';
-import { Field, TextInput } from '../../components/ui/Field.jsx';
-import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { ErrorCarga, FilaEstado, VacioSinDatos, VacioSinResultados } from '../../components/estados/index.js';
 import { SyncProgreso } from '../../components/SyncProgreso.jsx';
 import { SyncModoButton, MODOS_SYNC_OLIV } from '../../components/SyncModoButton.jsx';
 import { useSyncControl, normalizarEstadoRunning } from '../../hooks/useSyncControl.js';
@@ -24,10 +23,19 @@ import { useEstadoRetorno } from '../../hooks/useEstadoRetorno.js';
 import { listInmueblesOliv, iniciarSyncInmueblesOliv, getSyncStatusInmueblesOliv } from '../../api/oliv.js';
 import { formatCOP } from '../../utils/format.js';
 import { OlivInventarioDetalleContenido } from './OlivInventarioDetalleContenido.jsx';
-import styles from '../negocios/NegociosPage.module.css';
+import { FiltroMultiple } from '../inventario/FiltroMultiple.jsx';
+import { FilasCarga } from '../inventario/FilasCarga.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import r from '../../components/ui/Registro.module.css';
+import l from '../inventario/Listas.module.css';
 
 const PAGE_SIZE = 50;
+const COLUMNAS = 5;
 const FILTROS_VACIOS = { search: '', torre: [], categoria: [], estado: [] };
+// Orden de las pestañas por estado (los que no estén aquí van al final).
+const ORDEN_ESTADOS = ['Disponible', 'Reservado', 'Separado', 'Vendido'];
+
+const n = (valor) => Number(valor ?? 0).toLocaleString('es-CO');
 
 function useDebounce(value, delay = 350) {
   const [debounced, setDebounced] = useState(value);
@@ -44,6 +52,7 @@ function OlivInventarioLista() {
   const [pagina, setPagina] = useEstadoRetorno('oliv-inventario-list:pagina', 1);
   const [resultado, setResultado] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
   const [searchInput, setSearchInput] = useState(filtros.search);
   const debouncedSearch = useDebounce(searchInput);
   const [opciones, setOpciones] = useState({ torres: [], categorias: [], estados: [] });
@@ -57,6 +66,7 @@ function OlivInventarioLista() {
 
   const cargar = useCallback(async () => {
     setCargando(true);
+    setError(null);
     try {
       const res = await listInmueblesOliv({ ...filtros, page: pagina, limit: PAGE_SIZE });
       setResultado(res.data);
@@ -65,6 +75,8 @@ function OlivInventarioLista() {
         categorias: res.data.categorias ?? prev.categorias,
         estados: res.data.estados ?? prev.estados,
       }));
+    } catch (err) {
+      setError(err.message);
     } finally {
       setCargando(false);
     }
@@ -88,7 +100,6 @@ function OlivInventarioLista() {
     setPagina(1);
   }
 
-
   function limpiarFiltros() {
     setSearchInput('');
     setFiltros(FILTROS_VACIOS);
@@ -98,22 +109,48 @@ function OlivInventarioLista() {
   const meta = resultado ?? {};
   const filas = meta.data ?? [];
   const total = meta.pagination?.total;
+  const resumen = meta.resumen;
+  const conteos = meta.conteosEstado ?? {};
   const hayFiltros = Object.values(filtros).some((valor) => (Array.isArray(valor) ? valor.length > 0 : valor !== ''));
-  const sinInventario = !cargando && total === 0 && !hayFiltros;
+  const sinInventario = !cargando && !error && resumen?.total === 0;
+
+  // Pestañas: atajos del filtro de estado. "Todos" = sin ese filtro; con varios elegidos (restaurados) ninguna queda activa.
+  const estadosPestana = Object.keys(conteos).sort((a, b) => {
+    const ia = ORDEN_ESTADOS.indexOf(a);
+    const ib = ORDEN_ESTADOS.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+  const totalPestanas = Object.values(conteos).reduce((suma, v) => suma + v, 0);
+  const vista = filtros.estado.length === 0 ? 'todos' : filtros.estado.length === 1 ? filtros.estado[0] : null;
+  const irAVista = (clave) => actualizarFiltro('estado', clave === 'todos' ? [] : [clave]);
+
+  const porEstado = resumen?.porEstado ?? {};
+  const reservadas = (porEstado.Reservado ?? 0) + (porEstado.Separado ?? 0);
+  const cifras = resumen
+    ? [
+        { label: 'Unidades', valor: n(resumen.total), nota: `En ${n(resumen.torres)} ${resumen.torres === 1 ? 'torre' : 'torres'}`, grande: true },
+        {
+          label: 'Disponibles',
+          valor: n(porEstado.Disponible),
+          nota: resumen.total ? `${Math.round(((porEstado.Disponible ?? 0) / resumen.total) * 100)} % del total` : null,
+          ir: porEstado.Disponible != null ? 'Disponible' : null,
+        },
+        { label: 'Reservadas', valor: n(reservadas), nota: porEstado.Separado ? `Incluye ${n(porEstado.Separado)} separadas` : 'Con reserva en HubSpot' },
+        { label: 'Vendidas', valor: n(porEstado.Vendido), nota: 'Con negocio en HubSpot', ir: porEstado.Vendido != null ? 'Vendido' : null },
+      ]
+    : [];
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Inmuebles</h1>
-          <p className={styles.subtitle}>Unidades de Oliv (HubSpot){total !== undefined && !sinInventario ? ` · ${total.toLocaleString('es-CO')} resultados` : ''}</p>
+    <div className={p.page}>
+      <div className={p.header}>
+        <div className={`${p.headerText} ${l.encabezadoTexto}`}>
+          <h1 className={p.title}>Inmuebles</h1>
+          <p className={p.subtitle}>Las unidades de Oliv que llegan de HubSpot, con su estado comercial y su valor. Oliv no cruza estados con una fiducia: el estado es el de HubSpot.</p>
         </div>
-        <div className={styles.acciones}>
+        <div className={p.actions}>
           <Button variant="secondary" onClick={() => navigate('/oliv/inmuebles/exportar', { state: { filtros } })} disabled={sinInventario}>
-            <span className={styles.botonInterior}>
-              <Download size={14} aria-hidden="true" />
-              Exportar a Excel
-            </span>
+            <Download size={16} aria-hidden="true" />
+            Exportar a Excel
           </Button>
           {sync.corriendo ? (
             <SyncProgreso progreso={sync.progreso} recibidoEn={sync.recibidoEn} titulo="Sincronizando desde HubSpot…" compacto />
@@ -123,101 +160,110 @@ function OlivInventarioLista() {
         </div>
       </div>
 
-      {syncError && <p className={styles.syncError}>{syncError}</p>}
+      {syncError && <p className={p.error}>{syncError}</p>}
 
+      {cifras.length > 0 && (
+        <section className={p.kpis} aria-label="Cifras">
+          {cifras.map((c) => {
+            const contenido = (
+              <>
+                <span className={p.kpiLabel}>{c.label}</span>
+                <span className={`${r.cifra} ${c.grande ? '' : r.cifraChica}`}>{c.valor}</span>
+                {c.nota && <span className={r.kpiNota}>{c.nota}</span>}
+              </>
+            );
+            return c.ir ? (
+              <button key={c.label} type="button" className={`${p.kpi} ${l.kpiBoton}`} onClick={() => irAVista(c.ir)}>
+                {contenido}
+              </button>
+            ) : (
+              <div key={c.label} className={p.kpi}>
+                {contenido}
+              </div>
+            );
+          })}
+        </section>
+      )}
 
-      <div className={styles.filtros}>
-        <div className={styles.filtroBusqueda}>
-          <Field
-            label={
-              <span className={styles.labelConIcono}>
-                <Search size={13} />
-                Buscar
-              </span>
-            }
-          >
-            {(p) => <TextInput {...p} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Código de unidad o torre…" />}
-          </Field>
+      <section className={p.lista} aria-label="Unidades">
+        <div className={p.listaCabeza}>
+          <h2 className={p.listaTitulo}>Unidades</h2>
+          {estadosPestana.length > 0 && (
+            <Tabs
+              ariaLabel="Estado"
+              value={vista}
+              onChange={irAVista}
+              tabs={[{ key: 'todos', label: 'Todos', badge: n(totalPestanas) }, ...estadosPestana.map((e) => ({ key: e, label: e, badge: n(conteos[e]) }))]}
+            />
+          )}
         </div>
-        {opciones.torres.length > 0 && (
-          <Field
-            label={
-              <span className={styles.labelConIcono}>
-                <Building size={13} />
-                Torre
-              </span>
-            }
-          >
-            {(p) => (
-              <MultiSelect {...p} options={opciones.torres.map((t) => ({ value: t, label: `Torre ${t}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} placeholder="Todas las torres" />
-            )}
-          </Field>
-        )}
-        {opciones.categorias.length > 0 && (
-          <Field label="Categoría">
-            {(p) => (
-              <MultiSelect {...p} options={opciones.categorias} value={filtros.categoria} onChange={(v) => actualizarFiltro('categoria', v)} placeholder="Todas las categorías" />
-            )}
-          </Field>
-        )}
-        {opciones.estados.length > 0 && (
-          <Field label="Estado">
-            {(p) => (
-              <MultiSelect {...p} options={opciones.estados} value={filtros.estado} onChange={(v) => actualizarFiltro('estado', v)} placeholder="Todos los estados" />
-            )}
-          </Field>
-        )}
-        {hayFiltros && (
-          <button type="button" className={styles.limpiar} onClick={limpiarFiltros}>
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
-      <div className={styles.tableWrap}>
-        {sinInventario ? (
-          <div className={styles.vacio}>
-            <p className={styles.vacioTitulo}>Sin inmuebles cargados</p>
-            <p className={styles.vacioTexto}>Usa "Sincronizar desde HubSpot" para traer todas las unidades.</p>
-          </div>
-        ) : (
-          <>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Unidad</th>
-                  <th>Torre</th>
-                  <th>Categoría</th>
-                  <th>Estado</th>
-                  <th className={styles.derecha}>Valor comercial</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cargando ? (
-                  <tr>
-                    <td colSpan={5} className={styles.mensaje}>Cargando…</td>
+        <div className={`${r.herramientas} ${l.herramientasMovil}`}>
+          <label className={`${r.buscador} ${l.buscador}`}>
+            <Search size={16} aria-hidden="true" />
+            <input type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Código de unidad o torre…" aria-label="Buscar unidades" />
+          </label>
+          {opciones.torres.length > 0 && (
+            <FiltroMultiple etiqueta="Torre" todos="Todas" options={opciones.torres.map((t) => ({ value: t, label: `Torre ${t}` }))} value={filtros.torre} onChange={(v) => actualizarFiltro('torre', v)} />
+          )}
+          {opciones.categorias.length > 0 && <FiltroMultiple etiqueta="Categoría" todos="Todas" options={opciones.categorias} value={filtros.categoria} onChange={(v) => actualizarFiltro('categoria', v)} />}
+          {hayFiltros && (
+            <button type="button" className={r.limpiar} onClick={limpiarFiltros}>
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+
+        <div className={p.tableWrap}>
+          <table className={`${p.table} ${l.tarjetas}`}>
+            <thead>
+              <tr>
+                <th>Unidad</th>
+                <th>Torre</th>
+                <th>Categoría</th>
+                <th>Estado</th>
+                <th className={p.num}>Valor comercial</th>
+              </tr>
+            </thead>
+            <tbody>
+              {error ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <ErrorCarga titulo="No se pudo cargar la lista de inmuebles." mensaje={error} onReintentar={cargar} />
+                </FilaEstado>
+              ) : cargando && !resultado ? (
+                <FilasCarga columnas={COLUMNAS} />
+              ) : sinInventario ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <VacioSinDatos titulo="Todavía no hay inmuebles" texto="Usa la sincronización con HubSpot para traer todas las unidades de Oliv." />
+                </FilaEstado>
+              ) : filas.length === 0 ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <VacioSinResultados titulo="Ninguna unidad coincide con estos filtros" onLimpiar={limpiarFiltros} />
+                </FilaEstado>
+              ) : (
+                filas.map((item) => (
+                  <tr
+                    key={item.id}
+                    className={l.filaClicable}
+                    tabIndex={0}
+                    onClick={() => navigate(`/oliv/inmuebles/${item.id}`)}
+                    onKeyDown={(e) => e.key === 'Enter' && navigate(`/oliv/inmuebles/${item.id}`)}
+                  >
+                    <td><span className={l.principal}>{item.codigoUnidad || '(sin código)'}</span></td>
+                    <td className={l.secundario} data-etiqueta="Torre">{item.torre ? `Torre ${item.torre}` : <span className={l.muted}>—</span>}</td>
+                    <td className={l.secundario} data-etiqueta="Categoría">{item.categoria || <span className={l.muted}>—</span>}</td>
+                    <td data-etiqueta="Estado"><EstadoInventarioBadge estado={item.estado} /></td>
+                    <td className={p.num} data-etiqueta="Valor comercial">
+                      {item.valorComercial != null ? <span className={l.dinero}>{formatCOP(item.valorComercial)}</span> : <span className={l.muted}>—</span>}
+                    </td>
                   </tr>
-                ) : filas.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className={styles.mensaje}>Sin resultados para los filtros aplicados.</td>
-                  </tr>
-                ) : (
-                  filas.map((item) => (
-                    <tr key={item.id} className={styles.filaClicable} onClick={() => navigate(`/oliv/inmuebles/${item.id}`)}>
-                      <td><span className={styles.nombre}>{item.codigoUnidad || '(sin código)'}</span></td>
-                      <td>{item.torre ? `Torre ${item.torre}` : <span className={styles.muted}>—</span>}</td>
-                      <td>{item.categoria || <span className={styles.muted}>—</span>}</td>
-                      <td><EstadoInventarioBadge estado={item.estado} /></td>
-                      <td className={`${styles.derecha} ${styles.saldo}`}>{item.valorComercial != null ? formatCOP(item.valorComercial) : <span className={styles.muted}>—</span>}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-            {!cargando && total > 0 && <Pagination page={pagina} pageSize={PAGE_SIZE} total={total} onPageChange={setPagina} />}
-          </>
-        )}
-      </div>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        {!error && total > 0 && <Pagination page={pagina} pageSize={PAGE_SIZE} total={total} onPageChange={setPagina} sustantivo="unidades" singular="unidad" />}
+      </section>
     </div>
   );
 }
@@ -226,7 +272,7 @@ export function OlivInventarioPage() {
   const { id } = useParams();
   if (!id) return <OlivInventarioLista />;
   return (
-    <div className={styles.page}>
+    <div className={p.page}>
       <BackLink to="/oliv/inmuebles">Inmuebles</BackLink>
       <OlivInventarioDetalleContenido key={id} id={id} />
     </div>

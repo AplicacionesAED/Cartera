@@ -19,16 +19,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, ChevronRight, Download } from 'lucide-react';
+import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { Field, TextInput, Select } from '../../components/ui/Field.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
+import { ErrorCarga, FilaEstado, VacioSinDatos, VacioSinResultados } from '../../components/estados/index.js';
 import { listMovimientosOliv } from '../../api/oliv.js';
-import { formatCOP, formatDate } from '../../utils/format.js';
+import { formatCOP } from '../../utils/format.js';
 import { formatCelda } from '../../utils/formatCelda.js';
 import { traerTodasLasPaginas } from '../../utils/exportarExcelColumnas.js';
 import { exportarMovimientosOlivExcel } from './movimientosOlivExport.js';
-import base from '../negocios/NegociosPage.module.css';
+import { FiltroMultiple } from '../inventario/FiltroMultiple.jsx';
+import { FilasCarga } from '../inventario/FilasCarga.jsx';
+import { fechaCorta } from '../fiducia/HojasVistas.jsx';
+import p from '../../components/ui/Pagina.module.css';
+import r from '../../components/ui/Registro.module.css';
+import l from '../inventario/Listas.module.css';
 import styles from '../fiducia/MovimientosPage.module.css';
+
+const COLUMNAS = 6;
 
 function useDebounce(value, delay = 350) {
   const [debounced, setDebounced] = useState(value);
@@ -48,50 +56,51 @@ function MovimientoRow({ mov }) {
   const [expanded, setExpanded] = useState(false);
   const datos = mov.datos || {};
   const campos = Object.keys(datos);
+  const negativo = Number(mov.valor) < 0;
 
   return (
     <>
-      <tr className={base.filaClicable} onClick={() => setExpanded((e) => !e)}>
-        <td className={styles.chevronCol}>
+      <tr className={l.filaClicable} onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
+        <td className={`${styles.chevronCol} ${l.ocultarMovil}`}>
           <ChevronRight size={14} strokeWidth={2.25} className={`${styles.chevron} ${expanded ? styles.chevronAbierto : ''}`} aria-hidden="true" />
         </td>
-        <td style={{ whiteSpace: 'nowrap' }}>{mov.fecha ? formatDate(mov.fecha) : <span className={base.muted}>—</span>}</td>
-        <td>
+        <td className={`${p.nowrap} ${l.secundario}`} data-etiqueta="Fecha">{fechaCorta(mov.fecha) ?? <span className={l.muted}>—</span>}</td>
+        <td className={l.ancha}>
           {mov.propietario ? (
-            <div className={base.persona}>
-              <span className={base.avatar}>{iniciales(mov.propietario)}</span>
-              <div className={base.celdaTitulo}>
+            <span className={l.persona}>
+              <span className={l.iniciales} aria-hidden="true">{iniciales(mov.propietario)}</span>
+              <span className={l.dosLineas}>
                 {mov.negocioId ? (
                   <Link to={`/oliv/negocios/${mov.negocioId}`} className={`${styles.enlaceTabla} ${styles.nombreLargo}`} onClick={(e) => e.stopPropagation()}>{mov.propietario}</Link>
                 ) : (
-                  <span className={styles.nombreLargo}>{mov.propietario}</span>
+                  <span className={`${l.principal} ${styles.nombreLargo}`}>{mov.propietario}</span>
                 )}
-                {mov.referencia && <span className={styles.referencia}>Encargo {mov.referencia}</span>}
-              </div>
-            </div>
+                {mov.referencia && <span className={styles.subReferencia}>Encargo {mov.referencia}</span>}
+              </span>
+            </span>
           ) : (
-            <span className={styles.referencia}>{mov.referencia ?? '—'}</span>
+            <span className={styles.subReferencia}>{mov.referencia ?? '—'}</span>
           )}
         </td>
-        <td>{mov.concepto ? <span className={styles.tipo} title={mov.concepto}>{mov.concepto}</span> : <span className={base.muted}>—</span>}</td>
-        <td className={base.derecha}><span className={styles.valor}>{mov.valor != null ? formatCOP(mov.valor) : '—'}</span></td>
-        <td style={{ whiteSpace: 'nowrap' }}>
+        <td data-etiqueta="Concepto">{mov.concepto ? <span className={styles.tipo} title={mov.concepto}>{mov.concepto}</span> : <span className={l.muted}>—</span>}</td>
+        <td className={p.num} data-etiqueta="Valor"><span className={`${styles.valor} ${negativo ? styles.valorNegativo : ''}`}>{mov.valor != null ? formatCOP(mov.valor) : '—'}</span></td>
+        <td className={p.nowrap} data-etiqueta="Inmueble">
           {mov.inmueble ? (
             <Link to={`/oliv/negocios/${mov.negocioId}`} className={styles.enlaceTabla} onClick={(e) => e.stopPropagation()}>
               {mov.inmueble.codigoUnidad ?? mov.inmueble.torre ?? 'Ver negocio'}
             </Link>
           ) : (
-            <span className={base.muted}>—</span>
+            <span className={l.muted}>—</span>
           )}
         </td>
       </tr>
       {expanded && (
-        <tr className={styles.filaExpandida}>
-          <td colSpan={6}>
+        <tr className={`${styles.filaExpandida} ${l.filaDetalle}`}>
+          <td colSpan={COLUMNAS}>
             <div className={styles.detalle}>
               <p className={styles.detalleTitulo}>Detalle del movimiento</p>
               {campos.length === 0 ? (
-                <p className={base.muted}>Esta fila no trae ningún dato.</p>
+                <p className={l.muted}>Esta fila no trae ningún dato.</p>
               ) : (
                 <div className={styles.gridExpandido}>
                   {campos.map((col) => {
@@ -116,6 +125,7 @@ function MovimientoRow({ mov }) {
 export function OlivMovimientosPage() {
   const [resultado, setResultado] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
   const [pagina, setPagina] = useState(1);
   const [exportando, setExportando] = useState(false);
 
@@ -129,8 +139,10 @@ export function OlivMovimientosPage() {
   const cargar = useCallback((p = 1) => {
     const { debouncedSearch: s, hojaFilter: h } = filtrosRef.current;
     setCargando(true);
+    setError(null);
     listMovimientosOliv({ search: s, hoja: h, page: p, limit: 50 })
       .then((res) => { setResultado(res.data); setPagina(p); })
+      .catch((err) => setError(err.message))
       .finally(() => setCargando(false));
   }, []);
 
@@ -161,83 +173,78 @@ export function OlivMovimientosPage() {
   const hojas = resultado?.hojas || [];
 
   return (
-    <div className={base.page}>
-      <div className={base.header}>
-        <div>
-          <h1 className={base.title}>Movimientos de Oliv</h1>
-          <p className={base.subtitle}>
-            Movimientos importados de los Excel de Encargos{pagination ? ` · ${pagination.total.toLocaleString('es-CO')} resultados` : ''}
-          </p>
+    <div className={p.page}>
+      <div className={p.header}>
+        <div className={`${p.headerText} ${l.encabezadoTexto}`}>
+          <h1 className={p.title}>Movimientos de Oliv</h1>
+          <p className={p.subtitle}>Las filas de los Excel de saldos de Oliv, con el propietario, el concepto, el valor y la unidad del negocio al que se cruzan por el encargo. Abre una fila para ver todas sus columnas.</p>
         </div>
-        <div className={base.acciones}>
+        <div className={p.actions}>
           <Button variant="secondary" onClick={handleExport} disabled={exportando || !pagination || pagination.total === 0}>
-            <span className={base.botonInterior}>
-              <Download size={14} aria-hidden="true" />
-              {exportando ? 'Exportando…' : 'Exportar a Excel'}
-            </span>
+            <Download size={16} aria-hidden="true" />
+            {exportando ? 'Exportando…' : 'Exportar a Excel'}
           </Button>
         </div>
       </div>
 
-      <div className={base.filtros}>
-        <div className={base.filtroBusqueda}>
-          <Field
-            label={
-              <span className={base.labelConIcono}>
-                <Search size={13} />
-                Buscar
-              </span>
-            }
-          >
-            {(p) => <TextInput {...p} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Propietario o cualquier dato de la fila…" />}
-          </Field>
+      <section className={p.lista} aria-label="Movimientos">
+        <div className={p.listaCabeza}>
+          <h2 className={p.listaTitulo}>Movimientos</h2>
+          {pagination && <Badge variant="neutral">{pagination.total.toLocaleString('es-CO')} {pagination.total === 1 ? 'movimiento' : 'movimientos'}</Badge>}
         </div>
-        {hojas.length > 0 && (
-          <Field label="Hoja">
-            {(p) => (
-              <Select {...p} value={hojaFilter} onChange={(e) => setHojaFilter(e.target.value)}>
-                <option value="">Todas las hojas</option>
-                {hojas.map((h) => <option key={h} value={h}>{h}</option>)}
-              </Select>
-            )}
-          </Field>
-        )}
-        {hasFilters && (
-          <button type="button" className={base.limpiar} onClick={clearAll}>
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
-      <div className={base.tableWrap}>
-        {cargando && !resultado ? (
-          <p className={base.mensaje}>Cargando…</p>
-        ) : movimientos.length === 0 ? (
-          <div className={base.vacio}>
-            <p className={base.vacioTitulo}>Sin movimientos</p>
-            <p className={base.vacioTexto}>{hasFilters ? 'Ajusta los filtros para ver resultados.' : 'Sube un Excel en Encargos para importar movimientos.'}</p>
-          </div>
-        ) : (
-          <>
-            <table className={base.table}>
-              <thead>
-                <tr>
-                  <th className={styles.chevronCol} />
-                  <th>Fecha</th>
-                  <th>Propietario</th>
-                  <th>Concepto</th>
-                  <th className={base.derecha}>Valor</th>
-                  <th>Inmueble</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movimientos.map((mov) => <MovimientoRow key={mov.id} mov={mov} />)}
-              </tbody>
-            </table>
-            {pagination && <Pagination page={pagina} pageSize={pagination.limit} total={pagination.total} onPageChange={cargar} />}
-          </>
+        <div className={`${r.herramientas} ${l.herramientasMovil}`}>
+          <label className={`${r.buscador} ${l.buscador}`}>
+            <Search size={16} aria-hidden="true" />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Propietario o cualquier dato de la fila…" aria-label="Buscar movimientos" />
+          </label>
+          {hojas.length > 0 && (
+            <FiltroMultiple etiqueta="Hoja" todos="Todas las hojas" unico options={hojas} value={hojaFilter ? [hojaFilter] : []} onChange={(v) => setHojaFilter(v[0] ?? '')} />
+          )}
+          {hasFilters && (
+            <button type="button" className={r.limpiar} onClick={clearAll}>
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+
+        <div className={p.tableWrap}>
+          <table className={`${p.table} ${l.tarjetas}`}>
+            <thead>
+              <tr>
+                <th className={styles.chevronCol} />
+                <th>Fecha</th>
+                <th>Propietario</th>
+                <th>Concepto</th>
+                <th className={p.num}>Valor</th>
+                <th>Inmueble</th>
+              </tr>
+            </thead>
+            <tbody>
+              {error ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  <ErrorCarga titulo="No se pudo cargar la lista de movimientos." mensaje={error} onReintentar={() => cargar(pagina)} />
+                </FilaEstado>
+              ) : cargando && !resultado ? (
+                <FilasCarga columnas={COLUMNAS} />
+              ) : movimientos.length === 0 ? (
+                <FilaEstado columnas={COLUMNAS}>
+                  {hasFilters ? (
+                    <VacioSinResultados titulo="Ningún movimiento coincide con estos filtros" onLimpiar={clearAll} />
+                  ) : (
+                    <VacioSinDatos titulo="Todavía no hay movimientos" texto="Sube un Excel en Encargos para importar movimientos." />
+                  )}
+                </FilaEstado>
+              ) : (
+                movimientos.map((mov) => <MovimientoRow key={mov.id} mov={mov} />)
+              )}
+            </tbody>
+          </table>
+        </div>
+        {!error && pagination && pagination.total > 0 && (
+          <Pagination page={pagina} pageSize={pagination.limit} total={pagination.total} onPageChange={cargar} sustantivo="movimientos" singular="movimiento" />
         )}
-      </div>
+      </section>
     </div>
   );
 }

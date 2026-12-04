@@ -1,35 +1,18 @@
-// Portado de estadoInventarioClass() en zoho-payment-tracker/frontend/src/pages/Inventario.jsx.
-// Vocabulario de venta propio de Inventario (Disponible/Reservado/Separado/
-// Vendido/VIP…), distinto del vocabulario de estados de Negocios -- por eso
-// es un badge aparte y no reutiliza estadoToken()/Badge (que ya tienen su
-// propio mapeo semántico para ese otro vocabulario).
+// Estado comercial del inmueble en el CRM (Zoho en Baía Kristal, HubSpot en Oliv): Disponible/Reservado/Separado/Vendido/
+// VIP… Vocabulario propio de Inventario, distinto del de Negocios, por eso es un badge aparte. Rediseño 2026-12-03: los 5
+// tonos de la familia (mockups de Inmuebles): disponible en verde, reservado/separado/pendiente en ámbar, VIP en azul y
+// vendido (y lo demás) en gris.
+import { Badge } from './Badge.jsx';
+
 const TONOS = [
-  { test: (e) => e.includes('dispon'), bg: '#ecfdf5', text: '#047857' }, // emerald
-  { test: (e) => e.includes('vendid'), bg: '#f0f9ff', text: '#0369a1' }, // sky
-  { test: (e) => e.includes('vip'), bg: '#faf5ff', text: '#7c3aed' }, // violet
-  { test: (e) => e.includes('reserv') || e.includes('separad') || e.includes('pend') || e.includes('stand'), bg: '#fffbeb', text: '#b45309' }, // amber
+  { test: (e) => e.includes('dispon'), variant: 'success' },
+  { test: (e) => e.includes('vip'), variant: 'info' },
+  { test: (e) => e.includes('reserv') || e.includes('separad') || e.includes('pend') || e.includes('stand'), variant: 'warning' },
 ];
-const DEFAULT_TONO = { bg: 'var(--color-surface-sunken)', text: 'var(--color-ink-secondary)' };
 
 export function EstadoInventarioBadge({ estado }) {
   if (!estado) return null;
   const e = estado.toLowerCase();
-  const tono = TONOS.find((t) => t.test(e)) ?? DEFAULT_TONO;
-  return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        padding: '2px 10px',
-        borderRadius: 'var(--radius-full)',
-        fontSize: 'var(--text-label-size)',
-        fontWeight: 700,
-        background: tono.bg,
-        color: tono.text,
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {estado}
-    </span>
-  );
+  const tono = TONOS.find((t) => t.test(e));
+  return <Badge variant={tono?.variant ?? 'neutral'}>{estado}</Badge>;
 }

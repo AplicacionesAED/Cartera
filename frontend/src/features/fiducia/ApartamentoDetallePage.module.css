@@ -1,153 +1,68 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
+/* Detalle de una unidad del encargo (rediseño 2026-12-03, mockup "Detalle de apartamento"). La base sale de
+   Pagina.module.css (.kpis, .dosColumnas, .lista, .table) y Ficha.jsx (CabeceraFicha, Tarjeta). */
 
-.cargando,
-.error,
-.sinDatosPad {
-  padding: var(--space-md) 0;
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
-  margin: 0;
-}
-
-.sinDatosPad {
-  font-style: italic;
-  padding: var(--space-md);
-}
-
-.error {
-  color: var(--color-danger-ink);
-}
-
-/* ── Header card ─────────────────────────────────────────────────────── */
-
-.headerCard {
-  padding: 22px 28px;
-  border-radius: var(--radius-lg);
-  color: #fff;
-  background:
-    radial-gradient(circle at 92% -30%, color-mix(in srgb, var(--color-gradient-mid) 50%, transparent) 0%, transparent 50%),
-    linear-gradient(120deg, var(--color-brand-deep) 0%, #14308f 60%, var(--color-primary) 100%);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--color-brand-deep) 22%, transparent);
-}
-
-.headerRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-}
-
-.headerInfo {
-  min-width: 0;
-}
-
-.eyebrow {
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
-  margin: 0 0 2px;
-}
-
-.titulo {
-  font-family: var(--font-display);
-  font-size: var(--text-headline-size);
-  font-weight: var(--text-headline-weight);
-  color: #fff;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.subtitulo2 {
-  font-size: var(--text-title-size);
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.92);
-  margin: 4px 0 0;
-}
-
-.puntoSep {
-  margin: 0 6px;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.headerAcciones {
+/* Saldo actual a la derecha de la cabecera. */
+.saldo {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--space-sm);
-  flex-shrink: 0;
+  gap: 2px;
 }
 
-.headerBadges {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
+.saldoLabel {
+  font-size: 0.8125rem;
+  color: var(--color-ink-secondary);
 }
 
-.contadorMov {
-  font-size: var(--text-data-size);
-  color: #fff;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
-}
-
-.textoDerecha {
-  text-align: right;
-}
-
-.saldoTotal {
-  font-size: 1.1rem;
+.saldoValor {
+  font-size: 1.5rem;
   font-weight: 700;
-  color: var(--color-ink);
   font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.sinDatos {
   margin: 0;
+  padding: 8px 0;
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
 }
 
-.textoExito {
-  color: var(--color-success-ink);
+/* Dentro de la lista de movimientos (sin el relleno de una Tarjeta). */
+.sinDatosLista {
+  padding: 16px 22px 20px;
 }
 
-/* ── Comprador ───────────────────────────────────────────────────────── */
-
-.listaCompradores {
+/* Compradores: iniciales, nombre, documento y porcentaje. */
+.compradores {
   display: flex;
   flex-direction: column;
 }
 
-.filaComprador {
+.comprador {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-  border-bottom: 1px solid var(--color-border);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
 }
 
-.filaComprador:last-child {
-  border-bottom: none;
+.comprador:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .avatar {
-  width: 32px;
-  height: 32px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--color-info-surface);
-  border: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-data-size);
-  font-weight: 700;
   color: var(--color-primary);
-  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .compradorInfo {
@@ -156,143 +71,96 @@
 }
 
 .compradorNombre {
-  font-size: var(--text-body-size);
-  font-weight: 500;
-  color: var(--color-ink);
   margin: 0;
+  font-weight: 600;
+  color: var(--color-ink);
 }
 
-.mutedSmall {
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
+.compradorDoc {
   margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
 }
 
 .compradorPct {
-  font-size: var(--text-data-size);
   font-weight: 600;
-  color: var(--color-ink-muted);
-  flex-shrink: 0;
-}
-
-/* ── Tabla de movimientos ────────────────────────────────────────────── */
-
-.tableWrap {
-  overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-data-size);
-}
-
-.table th,
-.table td {
-  padding: var(--space-sm) var(--space-md);
-  text-align: left;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.table th {
-  background: var(--color-surface-sunken);
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  border-bottom: 2px solid var(--color-primary);
-}
-
-.table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.right {
-  text-align: right;
-}
-
-.nowrap {
+  color: var(--color-ink-secondary);
   white-space: nowrap;
 }
 
-.strong {
-  font-weight: 600;
-  color: var(--color-ink);
-}
-
-.truncCell {
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.vacio {
-  color: var(--color-border-strong);
-  font-style: italic;
-}
-
-.colChevron {
-  width: 24px;
-}
-
-.filaClicable {
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-.filaClicable:hover {
-  background: var(--color-info-surface);
-}
-
-.chevronRow {
-  color: var(--color-ink-muted);
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
-
-.chevronRowOpen {
-  transform: rotate(90deg);
-  color: var(--color-primary);
-}
-
+/* Tabla de movimientos con fila expandible. */
 .thConcepto {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.filaExpandida {
-  background: var(--color-info-surface);
+.colChevron {
+  width: 40px;
+}
+
+.filaClicable {
+  cursor: pointer;
+}
+
+.chevronRow {
+  color: var(--color-ink-muted);
+  transition: transform 0.15s ease;
+}
+
+.chevronRowOpen {
+  transform: rotate(90deg);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.right {
+  text-align: right;
+}
+
+.strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.truncCell {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vacio {
+  color: var(--color-ink-muted);
 }
 
 .filaExpandida td {
-  padding: var(--space-md) var(--space-lg);
+  background: var(--color-surface) !important;
 }
 
 .gridExpandido {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-sm) var(--space-lg);
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px 24px;
+  padding: 6px 0 10px;
 }
 
 .miniLabel {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
+  margin: 0;
+  font-size: 0.75rem;
   color: var(--color-ink-muted);
-  margin: 0 0 2px;
 }
 
 .miniValor {
-  font-size: var(--text-data-size);
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--color-ink);
-  margin: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }

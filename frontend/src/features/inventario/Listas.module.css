@@ -1,0 +1,247 @@
+/* Piezas propias de las listas de Inmuebles, Encargos y Movimientos (rediseño 2026-12-03). La base sale de
+   components/ui/Pagina.module.css (.lista, .table, .kpis) y Registro.module.css (.herramientas, .buscador, .cifra). */
+
+/* Celdas de la franja que llevan a una pestaña: botones sin aspecto de botón. */
+.kpiBoton {
+  border: 0;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kpiBoton:hover {
+  background: var(--color-surface);
+}
+
+.kpiBoton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.cifraAviso,
+.notaAviso {
+  color: var(--color-warning-ink);
+}
+
+.buscador {
+  flex: 1 1 300px;
+}
+
+/* Nota gris bajo las herramientas ("Libre sin negocio vinculado: …"). */
+.leyenda {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 22px 14px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.leyenda svg {
+  flex: none;
+  color: var(--color-warning-ink);
+}
+
+.filaClicable {
+  cursor: pointer;
+}
+
+.filaClicable:focus-visible td {
+  background: var(--color-surface);
+  outline: none;
+}
+
+.muted {
+  color: var(--color-ink-muted);
+}
+
+.secundario {
+  color: var(--color-ink-secondary);
+}
+
+.dosLineas {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.principal {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.sub {
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.dinero {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+.negativo {
+  color: var(--color-danger-ink);
+}
+
+/* Persona: iniciales en círculo de 32 px + nombre y documento. */
+.persona {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.iniciales {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Icono de 36 px de la primera columna (archivo de Excel, hoja). */
+.icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--color-success-surface);
+  color: var(--color-success-ink);
+}
+
+.celdaIcono {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.enlace {
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.enlace:hover {
+  text-decoration: underline;
+}
+
+/* Etiqueta gris cuadrada (código del encargo, hoja, tipo de movimiento). */
+.etiqueta {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-surface-sunken);
+  color: var(--color-ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Esqueleto de filas mientras carga la lista. */
+.sk {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e4e7ec 25%, #f2f4f7 50%, #e4e7ec 75%);
+  background-size: 200% 100%;
+  animation: brillo 1.4s ease-in-out infinite;
+}
+
+@keyframes brillo {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
+}
+
+/* Celular (mockups "Celular · Inmuebles" / "Celular · Movimientos"): las filas pasan a tarjetas apiladas. Cada celda lleva su
+   etiqueta en `data-etiqueta`; la primera es el título de la tarjeta. */
+@media (max-width: 720px) {
+  .tarjetas thead {
+    display: none;
+  }
+
+  .tarjetas,
+  .tarjetas tbody {
+    display: block;
+  }
+
+  .tarjetas tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .tarjetas tbody td {
+    display: block;
+    padding: 0 !important;
+    border: 0 !important;
+    min-width: 0;
+  }
+
+  .tarjetas tbody td:first-child,
+  .tarjetas tbody td.ocultarMovil + td {
+    grid-column: 1 / -1;
+  }
+
+  .tarjetas tbody td[data-etiqueta]::before {
+    content: attr(data-etiqueta);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.75rem;
+    color: var(--color-ink-muted);
+  }
+
+  .tarjetas tbody td.ancha {
+    grid-column: 1 / -1;
+  }
+
+  .tarjetas tbody td.ocultarMovil {
+    display: none;
+  }
+
+  .tarjetas tbody tr.filaDetalle {
+    display: block;
+  }
+
+  .herramientasMovil {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}
+
+/* Texto del encabezado a unos 620 px (como el mockup) para que las acciones queden a la derecha a 1440 px. */
+.encabezadoTexto {
+  flex: 1 1 420px;
+  max-width: 680px;
+}

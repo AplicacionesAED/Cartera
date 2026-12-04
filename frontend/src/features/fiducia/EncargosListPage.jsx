@@ -1,19 +1,18 @@
 // Encargos fiduciarios de Baía Kristal: buscar + filtro por proyecto/código (con
-// descripción legible), edición en línea de nombre/código, eliminar con
-// confirmación y subida de uno o varios Excel a la vez con un resumen de
-// resultados. La interfaz vive en EncargosLista.jsx (compartida con Oliv).
-import { listEncargos, uploadFiducia, updateEncargo, removeEncargo } from '../../api/fiducia.js';
+// descripción legible) y subida de uno o varios Excel a la vez con un resumen de
+// resultados. Editar y eliminar un encargo se hace desde su ficha
+// (EncargoNomenclaturasPage.jsx). La interfaz vive en EncargosLista.jsx (compartida con Oliv).
+import { listEncargos, uploadFiducia } from '../../api/fiducia.js';
 import { EncargosLista } from './EncargosLista.jsx';
 
 const CONFIG = {
   titulo: 'Encargos fiduciarios',
-  subtitulo: 'Excel de movimientos de Baía Kristal',
+  subtitulo: 'Los Excel de movimientos que envía la fiduciaria por cada encargo de Baía Kristal. Abre uno para ver sus unidades, su saldo y las hojas del archivo.',
   claveFiltros: 'fiducia-encargos',
   rutaBase: '/fiducia',
-  api: { list: listEncargos, upload: (file) => uploadFiducia(file), update: updateEncargo, remove: removeEncargo },
+  api: { list: listEncargos, upload: (file) => uploadFiducia(file) },
   conProyecto: true,
   conFecha: false,
-  avisoEliminar: 'Se borrarán todas sus hojas.',
 };
 
 export function EncargosListPage() {

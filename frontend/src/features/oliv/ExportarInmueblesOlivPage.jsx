@@ -12,6 +12,11 @@ const CONFIG = {
   construirGrupos: construirGruposOliv,
   exportar: exportarInmueblesOliv,
   seleccionInicial: ['nomenclaturaCompleta'],
+  // Solo para mostrarlo: el nombre real lo pone exportarInmueblesOliv.
+  nombreArchivo: `oliv-inmuebles-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  notaFormato: 'Una hoja con fila de total del valor comercial',
+  etiquetasFiltros: { search: 'Búsqueda', torre: 'Torre', categoria: 'Categoría', estado: 'Estado' },
+  etiquetaValor: (campo, v) => (campo === 'torre' ? `Torre ${v}` : v),
 };
 
 export function ExportarInmueblesOlivPage() {

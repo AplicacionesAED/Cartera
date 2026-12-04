@@ -8,7 +8,7 @@ const { QueryTypes } = require('sequelize');
 const sequelize = require('../../../config/db');
 const ApiError = require('../../../utils/ApiError');
 const { lista } = require('../../../utils/filtros');
-const { expandirEstadosFiltro, opcionesEstadoVisibles } = require('../../../config/estadosVisibles');
+const { ESTADOS_COMO_VENDIDO, estadoVisible, expandirEstadosFiltro, opcionesEstadoVisibles } = require('../../../config/estadosVisibles');
 const { PRIORIDAD_ESTADO_SQL } = require('../baiaVinculo/baiaVinculoResolver');
 const { PROYECTO_TORRE_EXCLUIDOS, proyectosTorreDeFiltros, valoresProyectoTorre, compararEtapas, esFrenteSeleccionable } = require('./baiaInventarioTorres.service');
 
@@ -58,10 +58,6 @@ async function list({ search, proyecto, categoria, estado, estadoFiducia, etapa,
     }
   }
   const estadosFiducia = expandirEstadosFiltro(lista(estadoFiducia));
-  if (estadosFiducia.length) {
-    conditions.push(`${ESTADO_FIDUCIA_SQL} IN (:estadoFiduciaLista)`);
-    replacements.estadoFiduciaLista = estadosFiducia;
-  }
   const proy = proyectosTorreDeFiltros(valores, { etapas: lista(etapa), frentes: lista(frente), torres: lista(torre) });
   if (proy) {
     if (proy.lista.length > 0) {
@@ -76,11 +72,14 @@ async function list({ search, proyecto, categoria, estado, estadoFiducia, etapa,
     replacements.search = `%${search}%`;
   }
 
-  const whereSql = `WHERE ${conditions.join(' AND ')}`;
+  // `whereBaseSql`: todos los filtros menos el de estado fiducia (lo usan los conteos de las pestañas por estado fiducia).
+  const whereBaseSql = `WHERE ${conditions.join(' AND ')}`;
+  const whereSql = estadosFiducia.length ? `${whereBaseSql} AND ${ESTADO_FIDUCIA_SQL} IN (:estadoFiduciaLista)` : whereBaseSql;
+  if (estadosFiducia.length) replacements.estadoFiduciaLista = estadosFiducia;
   const pageNum = Math.max(1, Number(page) || 1);
   const limitNum = Math.min(200, Math.max(1, Number(limit) || 50));
 
-  const [totalRows, items, proyectos, categorias, estados, estadosFiduciaRows] = await Promise.all([
+  const [totalRows, items, proyectos, categorias, estados, estadosFiduciaRows, conteosRows, resumenRows] = await Promise.all([
     sequelize.query(`SELECT COUNT(*)::int AS total ${FROM_CON_FIDUCIA} ${whereSql}`, { type: QueryTypes.SELECT, replacements }),
     sequelize.query(
       `SELECT inventario_items.*, ${ESTADO_FIDUCIA_SQL} AS estado_fiducia, ${LIBRE_SIN_VINCULO_SQL} AS libre_sin_vinculo ${FROM_CON_FIDUCIA} ${whereSql} ORDER BY proyecto ASC NULLS LAST, nombre ASC NULLS LAST LIMIT :limit OFFSET :offset`,
@@ -90,7 +89,26 @@ async function list({ search, proyecto, categoria, estado, estadoFiducia, etapa,
     sequelize.query(`SELECT DISTINCT categoria FROM inventario_items WHERE categoria IS NOT NULL ORDER BY categoria ASC`, { type: QueryTypes.SELECT }),
     sequelize.query(`SELECT DISTINCT estado FROM inventario_items WHERE estado IS NOT NULL ORDER BY estado ASC`, { type: QueryTypes.SELECT }),
     sequelize.query(`SELECT DISTINCT ${ESTADO_FIDUCIA_SQL} AS estado_fiducia ${FROM_CON_FIDUCIA} WHERE (nombre IS NULL OR nombre NOT LIKE '*%') ORDER BY 1`, { type: QueryTypes.SELECT }),
+    // Pestañas por estado fiducia: cuántos hay de cada uno con los demás filtros (sin el de estado fiducia).
+    sequelize.query(`SELECT ${ESTADO_FIDUCIA_SQL} AS estado_fiducia, COUNT(*)::int AS total ${FROM_CON_FIDUCIA} ${whereBaseSql} GROUP BY 1`, { type: QueryTypes.SELECT, replacements }),
+    // Franja de cifras: todo el inventario, sin filtros.
+    sequelize.query(
+      `SELECT COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE inventario_items.estado = 'Disponible')::int AS disponibles_crm,
+         COUNT(*) FILTER (WHERE ${ESTADO_FIDUCIA_SQL} IN (:vendidos))::int AS vendidos_fiducia,
+         COUNT(*) FILTER (WHERE ${ESTADO_FIDUCIA_SQL} = 'LIBRE')::int AS libres_fiducia,
+         COUNT(*) FILTER (WHERE ${LIBRE_SIN_VINCULO_SQL})::int AS libres_sin_vinculo
+       ${FROM_CON_FIDUCIA} WHERE ${conditions[0]}${PROYECTO_TORRE_EXCLUIDOS.size > 0 ? ` AND ${conditions[1]}` : ''}`,
+      { type: QueryTypes.SELECT, replacements: { vendidos: ESTADOS_COMO_VENDIDO, excluidos: replacements.excluidos } }
+    ),
   ]);
+
+  const conteosFiducia = {};
+  for (const fila of conteosRows) {
+    const visible = estadoVisible(fila.estado_fiducia);
+    conteosFiducia[visible] = (conteosFiducia[visible] ?? 0) + fila.total;
+  }
+  const r = resumenRows[0] ?? {};
 
   const total = totalRows[0]?.total ?? 0;
 
@@ -106,6 +124,16 @@ async function list({ search, proyecto, categoria, estado, estadoFiducia, etapa,
     frentesPorEtapa: valores.frentesPorEtapa,
     torresPorFrente: valores.torresPorFrente,
     torresPorEtapaFrente: valores.torresPorEtapaFrente,
+    conteosFiducia,
+    resumen: {
+      total: r.total ?? 0,
+      disponiblesCrm: r.disponibles_crm ?? 0,
+      vendidosFiducia: r.vendidos_fiducia ?? 0,
+      libresFiducia: r.libres_fiducia ?? 0,
+      libresSinVinculo: r.libres_sin_vinculo ?? 0,
+      etapas: valores.porEtapa.size,
+      frentes: [...valores.porFrente.keys()].filter(esFrenteSeleccionable).length,
+    },
   };
 }
 

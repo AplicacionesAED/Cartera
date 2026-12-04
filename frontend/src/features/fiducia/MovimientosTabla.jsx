@@ -1,6 +1,7 @@
 // Tabla de movimientos fiduciarios compartida: la usan el módulo general de Movimientos
 // (MovimientosPage) y la pestaña Movimientos del detalle de un negocio, para que ambas se
-// vean idénticas (mismas columnas, misma fila expandible con todos los campos).
+// vean idénticas (mismas columnas, misma fila expandible con todos los campos). Rediseño
+// 2026-12-03: estilos de la familia (Pagina.module.css) y valores negativos en rojo.
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
@@ -8,7 +9,8 @@ import { ConceptoHint } from '../../components/ui/ConceptoHint.jsx';
 import { formatExcelDate } from '../../utils/format.js';
 import { filtrarKeysMovimiento } from '../../utils/columnasExcluidas.js';
 import { etiquetaCampoMovimiento, valorCampoMovimiento } from '../../utils/movimientoCampos.js';
-import base from '../negocios/NegociosPage.module.css';
+import p from '../../components/ui/Pagina.module.css';
+import l from '../inventario/Listas.module.css';
 import styles from './MovimientosPage.module.css';
 
 export function formatCOP(val) {
@@ -45,6 +47,15 @@ export function shortFideicomiso(raw) {
   return String(raw).replace(/^\d+[\s-]+/, '').replace(/^P\.?A\.?\s*/i, '').trim();
 }
 
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// Fecha contable como "28 nov 2026" (formatExcelDate la deja en dd/mm/aaaa).
+function fechaLegible(valor) {
+  const texto = formatExcelDate(valor);
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);
+  return m ? `${Number(m[1])} ${MESES[Number(m[2]) - 1]} ${m[3]}` : texto;
+}
+
 function iniciales(nombre = '') {
   const partes = nombre.trim().split(/\s+/).filter(Boolean);
   return `${partes[0]?.[0] ?? ''}${partes.length > 1 ? partes[partes.length - 1][0] : ''}`.toUpperCase() || '?';
@@ -55,9 +66,10 @@ export function MovimientoRow({ mov }) {
   const datos = mov.datos || {};
   const neg = mov.negocio;
 
-  const fecha = datos['Fecha Contable'] ? formatExcelDate(datos['Fecha Contable']) : null;
+  const fecha = datos['Fecha Contable'] ? fechaLegible(datos['Fecha Contable']) : null;
   const tipo = datos['Tipo Movimiento'] || datos['Concepto'] || null;
   const valor = datos['Valor'] ? formatCOP(datos['Valor']) : null;
+  const negativo = parseFloat(String(datos['Valor'] ?? '').replace(/[^0-9.-]/g, '')) < 0;
 
   const compradorPrincipal = cleanNombre(neg?.compradores?.[0]?.nombre);
   const extraCompradores = (neg?.compradores?.length ?? 0) - 1;
@@ -66,11 +78,11 @@ export function MovimientoRow({ mov }) {
 
   return (
     <>
-      <tr className={base.filaClicable} onClick={() => setExpanded((e) => !e)}>
+      <tr className={l.filaClicable} onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
         <td className={styles.chevronCol}>
           <ChevronRight size={14} strokeWidth={2.25} className={`${styles.chevron} ${expanded ? styles.chevronAbierto : ''}`} aria-hidden="true" />
         </td>
-        <td style={{ whiteSpace: 'nowrap' }}>{fecha ?? <span className={base.muted}>—</span>}</td>
+        <td className={`${p.nowrap} ${l.secundario}`}>{fecha ?? <span className={l.muted}>—</span>}</td>
         <td>
           {neg?.enlaceId ? (
             <Link to={`/negocios/${neg.enlaceId}`} className={styles.referencia} onClick={(e) => e.stopPropagation()} title="Abrir el negocio">{mov.referencia}</Link>
@@ -80,27 +92,25 @@ export function MovimientoRow({ mov }) {
         </td>
         <td>
           {compradorPrincipal ? (
-            <div className={base.persona}>
-              <span className={base.avatar}>{iniciales(compradorPrincipal)}</span>
-              <div className={base.celdaTitulo}>
-                <span className={styles.nombreLargo}>
-                  {compradorPrincipal}
-                  {extraCompradores > 0 && <span className={styles.extra}>+{extraCompradores}</span>}
-                </span>
-              </div>
-            </div>
+            <span className={l.persona}>
+              <span className={l.iniciales} aria-hidden="true">{iniciales(compradorPrincipal)}</span>
+              <span className={l.principal}>
+                <span className={styles.nombreLargo}>{compradorPrincipal}</span>
+                {extraCompradores > 0 && <span className={styles.extra}>+{extraCompradores}</span>}
+              </span>
+            </span>
           ) : (
-            <span className={base.muted}>—</span>
+            <span className={l.muted}>—</span>
           )}
         </td>
         <td>
-          <div className={base.celdaTitulo}>
-            <span className={base.nombre}>{neg?.nomenclatura ?? '—'}</span>
-            {proyecto && <span className={base.detalleSec}>{proyecto}</span>}
-          </div>
+          <span className={l.dosLineas}>
+            <span className={l.principal}>{neg?.nomenclatura ?? '—'}</span>
+            {proyecto && <span className={l.sub}>{proyecto}</span>}
+          </span>
         </td>
-        <td>{tipo ? <span className={styles.tipo} title={tipo}>{tipo}</span> : <span className={base.muted}>—</span>}</td>
-        <td className={base.derecha}><span className={styles.valor}>{valor ?? '—'}</span></td>
+        <td>{tipo ? <span className={styles.tipo} title={tipo}>{tipo}</span> : <span className={l.muted}>—</span>}</td>
+        <td className={p.num}><span className={`${styles.valor} ${negativo ? styles.valorNegativo : ''}`}>{valor ?? '—'}</span></td>
       </tr>
       {expanded && (
         <tr className={styles.filaExpandida}>
@@ -138,7 +148,7 @@ export function MovimientoRow({ mov }) {
 
 export function MovimientosTabla({ movimientos }) {
   return (
-    <table className={base.table}>
+    <table className={p.table}>
       <thead>
         <tr>
           <th className={styles.chevronCol} />
@@ -147,7 +157,7 @@ export function MovimientosTabla({ movimientos }) {
           <th><span>Comprador<ConceptoHint columna="Propietario" hoja="movimiento" /></span></th>
           <th><span>Unidad<ConceptoHint columna="Nomenclatura" hoja="movimiento" /></span></th>
           <th><span>Tipo de movimiento<ConceptoHint columna="Tipo Movimiento" hoja="movimiento" /></span></th>
-          <th className={base.derecha}><span>Valor<ConceptoHint columna="Valor" hoja="movimiento" /></span></th>
+          <th className={p.num}><span>Valor<ConceptoHint columna="Valor" hoja="movimiento" /></span></th>
         </tr>
       </thead>
       <tbody>
@@ -155,4 +165,40 @@ export function MovimientosTabla({ movimientos }) {
       </tbody>
     </table>
   );
+}
+
+// Celular: los movimientos agrupados por fecha contable, cada uno una tarjeta que abre el negocio.
+export function MovimientosTarjetas({ movimientos }) {
+  const grupos = [];
+  for (const mov of movimientos) {
+    const fecha = mov.datos?.['Fecha Contable'] ? fechaLegible(mov.datos['Fecha Contable']) : 'Sin fecha';
+    if (grupos.length === 0 || grupos[grupos.length - 1].fecha !== fecha) grupos.push({ fecha, movimientos: [] });
+    grupos[grupos.length - 1].movimientos.push(mov);
+  }
+  return grupos.map((g, i) => (
+    <section key={`${g.fecha}-${i}`} aria-label={g.fecha}>
+      <h3 className={styles.grupoFecha}>{g.fecha}</h3>
+      {g.movimientos.map((mov) => {
+        const datos = mov.datos || {};
+        const neg = mov.negocio;
+        const tipo = datos['Tipo Movimiento'] || datos['Concepto'] || null;
+        const negativo = parseFloat(String(datos['Valor'] ?? '').replace(/[^0-9.-]/g, '')) < 0;
+        const contenido = (
+          <>
+            <span className={styles.tarjetaMovTexto}>
+              <span className={styles.referencia}>{mov.referencia}</span>
+              <span className={l.principal}>{cleanNombre(neg?.compradores?.[0]?.nombre) ?? '—'}</span>
+              <span className={l.sub}>{[neg?.nomenclatura, tipo].filter(Boolean).join(' · ')}</span>
+            </span>
+            <span className={`${styles.valor} ${negativo ? styles.valorNegativo : ''}`}>{datos['Valor'] ? formatCOP(datos['Valor']) : '—'}</span>
+          </>
+        );
+        return neg?.enlaceId ? (
+          <Link key={mov.id} to={`/negocios/${neg.enlaceId}`} className={styles.tarjetaMov}>{contenido}</Link>
+        ) : (
+          <div key={mov.id} className={styles.tarjetaMov}>{contenido}</div>
+        );
+      })}
+    </section>
+  ));
 }

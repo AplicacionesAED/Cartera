@@ -1,151 +1,60 @@
-/* Detalle de Inmueble (Baía Kristal y Oliv comparten este módulo). Rediseño
-   2026-10-05: ruta propia con banner, cifras clave y la lista de variables en
-   una tarjeta con buscador -- mismo lenguaje que las fichas del HRMS. */
-
+/* Detalle de un inmueble (Baía Kristal y Oliv) y exportador de columnas. Rediseño 2026-12-03 (mockups "Detalle de
+   inmueble"): cabecera blanca, vinculados, franja de cifras y dos columnas (variables por sección a la izquierda, datos
+   clave y secciones a la derecha). La base sale de Pagina.module.css (.kpis, .dosColumnas, .lateral, .datosLista). */
 .detalle {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
-  width: 100%;
-}
-
-.centrado {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2xl);
-}
-
-.cargando,
-.error {
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
-  margin: 0;
-}
-
-.error {
-  color: var(--color-danger-ink);
-}
-
-/* Banner de detalle */
-.headerCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: 22px 28px;
-  border-radius: var(--radius-lg);
-  color: #fff;
-  background:
-    radial-gradient(circle at 92% -30%, color-mix(in srgb, var(--color-gradient-mid) 50%, transparent) 0%, transparent 50%),
-    linear-gradient(120deg, var(--color-brand-deep) 0%, #14308f 60%, var(--color-primary) 100%);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--color-brand-deep) 22%, transparent);
-}
-
-.headerRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-}
-
-.headerInfo {
+  gap: 20px;
   min-width: 0;
 }
 
-.eyebrow {
-  margin: 0 0 2px;
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
+/* Icono cuadrado de 56 px de la cabecera. */
+.icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--color-info-surface);
+  color: var(--color-primary);
 }
 
 .titulo {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-headline-size);
-  font-weight: var(--text-headline-weight);
-  color: #fff;
-}
-
-.subtitulo2 {
-  margin: 4px 0 0;
-  font-size: var(--text-title-size);
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.headerBadges {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-sm);
+  gap: 10px;
 }
 
-.categoriaBadge {
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
-  font-size: var(--text-label-size);
-  font-weight: 600;
+/* Franja del detalle: la primera celda (un precio de 10 cifras a 30 px) más ancha que las demás. */
+@media (min-width: 1100px) {
+  .franja5.franja5 {
+    grid-template-columns: minmax(270px, 1.4fr) repeat(4, minmax(0, 1fr));
+  }
+
+  .franja4.franja4 {
+    grid-template-columns: minmax(270px, 1.4fr) repeat(3, minmax(0, 1fr));
+  }
 }
 
-.refRecaudo {
-  margin: 0;
-  font-size: var(--text-data-size);
-  color: rgba(255, 255, 255, 0.85);
+/* Más angosto: el precio ocupa toda la primera fila de la franja. */
+@media (max-width: 1099px) {
+  .franja5.franja5 > :first-child,
+  .franja4.franja4 > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 
-.refRecaudo a {
-  color: #fff;
-  font-weight: 600;
+.cifraBadge {
+  margin-top: 10px;
 }
 
-/* Cifras clave */
-.kpiGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--space-md);
-}
-
-.kpiCard {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 16px 20px;
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.kpiLabel {
-  margin: 0;
-  font-size: var(--text-data-size);
-  color: var(--color-ink-muted);
-}
-
-.kpiValor {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-/* Tarjeta de variables */
+/* Tarjeta blanca con título, ayuda y contador. */
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  padding: 24px 28px;
+  min-width: 0;
   background: #fff;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -153,112 +62,149 @@
 
 .cardHeader {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--space-md);
+  gap: 12px;
+  padding: 18px 22px 0;
 }
 
 .cardTitulo {
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
+  margin: 0;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--color-ink);
 }
 
-.contador {
-  min-width: 26px;
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-size: var(--text-label-size);
-  font-weight: 700;
-  text-align: center;
+.ayuda {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.cardCuerpo {
+  padding: 14px 22px 20px;
 }
 
 .busquedaContenedor {
-  width: 100%;
+  padding: 14px 22px 4px;
 }
 
-.buscador {
-  width: 100%;
-  min-height: 40px;
-  box-sizing: border-box;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
-  color: var(--color-ink);
-  font: inherit;
+.busqueda {
+  max-width: 380px;
 }
 
-.buscador:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
-}
-
-/* Secciones agrupadas */
+/* Secciones de variables: título con contador y pares etiqueta / valor en rejilla. */
 .contenedorGrupos {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xl);
+  padding: 0 22px 20px;
 }
 
 .seccionGrupo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  padding-top: 18px;
+  scroll-margin-top: 24px;
+}
+
+.seccionGrupo + .seccionGrupo {
+  margin-top: 8px;
+  border-top: 1px solid var(--color-border);
 }
 
 .tituloSeccion {
-  margin: 0;
-  padding: 8px 12px;
-  background: var(--color-surface-sunken);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-display);
-  font-size: var(--text-title-size);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-ink);
+  color: var(--color-ink-secondary);
 }
 
-.contenidoFilas {
+.conteo {
+  font-weight: 500;
+  color: var(--color-ink-muted);
+}
+
+.filas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 0 var(--space-xl);
-  padding-left: var(--space-sm);
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  column-gap: 32px;
+  margin: 0;
 }
 
 .fila {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 0;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
   border-bottom: 1px solid var(--color-border);
-  min-width: 0;
+  font-size: 0.875rem;
 }
 
-.miniLabel {
-  font-size: var(--text-label-size);
-  font-weight: 600;
-  color: var(--color-ink-muted);
+.fila dt {
+  color: var(--color-ink-secondary);
 }
 
-.valor {
-  font-size: var(--text-body-size);
+.fila dd {
+  margin: 0;
+  font-weight: 500;
   color: var(--color-ink);
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
-.valor a {
+.fila a {
+  font-weight: 600;
   color: var(--color-primary);
-  font-weight: 500;
+  text-decoration: none;
 }
 
 .sinResultados {
   margin: 0;
-  padding: var(--space-lg) 0;
+  padding: 24px 22px;
   color: var(--color-ink-muted);
-  font-size: var(--text-data-size);
+  font-size: 0.875rem;
+}
+
+/* Lista de secciones del panel lateral: enlaces a cada sección, la primera resaltada. */
+.secciones {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: -6px -10px 0;
+}
+
+.seccionEnlace {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-ink-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.seccionEnlace:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-ink);
+}
+
+.datosClave {
+  padding: 8px 22px 12px;
+}
+
+/* ---- Exportar inmuebles ---- */
+.filtrosAplicados {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--color-ink-secondary);
 }
