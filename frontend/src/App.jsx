@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { ProtectedRoute } from './auth/ProtectedRoute.jsx';
+import AdministradoEnPortal from './components/AdministradoEnPortal.jsx';
 
 // Cada ruta es su propio chunk (ver "Lazy loading de rutas" en
 // ARQUITECTURA-FRONTEND.md) -- los componentes son named exports, no
@@ -17,15 +18,10 @@ const ConfiguracionFrentesPage = lazyNamed(() => import('./features/configuracio
 // y "Regla: administración de cuentas/accesos..." en ARQUITECTURA-FRONTEND.md).
 // UsuariosListPage/UsuarioFormPage son el mismo patrón lista+ruta de
 // creación/edición 1:1 del HRMS (ver el comentario de cabecera de cada uno).
-const UsuariosListPage = lazyNamed(() => import('./features/accesos/UsuariosListPage.jsx'), 'UsuariosListPage');
-const UsuarioFormPage = lazyNamed(() => import('./features/accesos/UsuarioFormPage.jsx'), 'UsuarioFormPage');
 // Roles dinámicos (ver ARQUITECTURA-FRONTEND.md, "Roles y permisos
 // dinámicos") -- reemplaza el anterior esAdmin/modulosPermitidos por
 // usuario, ahora un usuario elige roles reasignables desde acá sin tocar
 // código.
-const RolesPage = lazyNamed(() => import('./features/accesos/RolesPage.jsx'), 'RolesPage');
-const RolFormPage = lazyNamed(() => import('./features/accesos/RolFormPage.jsx'), 'RolFormPage');
-const RolDetallePage = lazyNamed(() => import('./features/accesos/RolDetallePage.jsx'), 'RolDetallePage');
 const HistorialPage = lazyNamed(() => import('./features/accesos/HistorialPage.jsx'), 'HistorialPage');
 const SincronizacionPage = lazyNamed(() => import('./features/accesos/SincronizacionPage.jsx'), 'SincronizacionPage');
 // Layout maestro-detalle (sidebar + panel derecho) -- una sola pagina para
@@ -101,15 +97,15 @@ export default function App() {
                 proyectos). Frentes/Sincronizacion no se pidio desglosarlas,
                 siguen soloAdmin. */}
             <Route element={<ProtectedRoute permiso="accesos-usuarios" />}>
-              <Route path="accesos/usuarios" element={<UsuariosListPage />} />
-              <Route path="accesos/usuarios/nuevo" element={<UsuarioFormPage mode="crear" />} />
-              <Route path="accesos/usuarios/:id/editar" element={<UsuarioFormPage mode="editar" />} />
+              <Route path="accesos/usuarios" element={<AdministradoEnPortal />} />
+              <Route path="accesos/usuarios/nuevo" element={<AdministradoEnPortal />} />
+              <Route path="accesos/usuarios/:id/editar" element={<AdministradoEnPortal />} />
               <Route path="accesos/usuarios/historial" element={<HistorialPage />} />
             </Route>
             <Route element={<ProtectedRoute permiso="accesos-roles" />}>
-              <Route path="accesos/roles" element={<RolesPage />} />
-              <Route path="accesos/roles/nuevo" element={<RolFormPage />} />
-              <Route path="accesos/roles/:id/editar" element={<RolDetallePage />} />
+              <Route path="accesos/roles" element={<AdministradoEnPortal />} />
+              <Route path="accesos/roles/nuevo" element={<AdministradoEnPortal />} />
+              <Route path="accesos/roles/:id/editar" element={<AdministradoEnPortal />} />
             </Route>
             <Route element={<ProtectedRoute soloAdmin />}>
               <Route path="accesos/frentes" element={<ConfiguracionFrentesPage />} />

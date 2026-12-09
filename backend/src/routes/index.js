@@ -23,6 +23,8 @@ const router = express.Router();
 
 router.use('/usuarios', usuarioRoutes);
 router.use('/roles', rolRoutes);
+// Administracion de usuarios y roles desde el portal (llave PORTAL_ADMIN_KEY; ver modules/portalAdmin).
+router.use('/portal-admin', require('../modules/portalAdmin/portalAdmin.routes'));
 router.use('/auth', authRoutes);
 router.use('/configuraciones/frentes', configuracionFrenteRoutes);
 router.use('/inventario', inventarioRoutes);
