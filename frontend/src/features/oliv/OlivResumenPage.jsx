@@ -634,6 +634,7 @@ export function OlivResumenPage() {
             disabled={!datos || exportandoConsolidado || exportandoPdf}
             Icono={Download}
             ariaLabelFlecha="Elegir formato de exportación"
+            ejecutarAlElegir
           />
         </div>
         </div>

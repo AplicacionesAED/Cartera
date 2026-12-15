@@ -619,6 +619,7 @@ export function ResumenPage() {
               disabled={!datos || exportandoExcel || exportandoPdf}
               Icono={Download}
               ariaLabelFlecha="Elegir formato de exportación"
+              ejecutarAlElegir
             />
           </div>
         </div>

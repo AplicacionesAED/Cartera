@@ -18,7 +18,9 @@ export const FORMATOS_EXPORTAR_CONSOLIDADO = [
 ];
 
 // opciones: [{ value, label, descripcion }]; `Icono` y `ariaLabelFlecha` permiten usarlo para algo distinto a sincronizar.
-export function SyncModoButton({ opciones, modo, onModo, onEjecutar, disabled = false, Icono = RefreshCw, ariaLabelFlecha = 'Elegir tipo de sincronización' }) {
+// `ejecutarAlElegir`: elegir una opción de la lista también la ejecuta (para exportar; sincronizar no lo usa, así un
+// "Sincronizar todo" nunca se lanza al solo cambiar el modo).
+export function SyncModoButton({ opciones, modo, onModo, onEjecutar, disabled = false, Icono = RefreshCw, ariaLabelFlecha = 'Elegir tipo de sincronización', ejecutarAlElegir = false }) {
   const [abierto, setAbierto] = useState(false);
   const ref = useRef(null);
   const actual = opciones.find((o) => o.value === modo) ?? opciones[0];
@@ -63,6 +65,7 @@ export function SyncModoButton({ opciones, modo, onModo, onEjecutar, disabled = 
               onClick={() => {
                 onModo(o.value);
                 setAbierto(false);
+                if (ejecutarAlElegir) onEjecutar(o.value);
               }}
             >
               <span className={styles.opcionTitulo}>
