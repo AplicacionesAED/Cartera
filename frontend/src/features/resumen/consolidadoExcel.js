@@ -28,12 +28,13 @@ export async function exportarConsolidadoExcel({
   prefijoArchivo = 'Consolidado Cartera',
   comparacion = null, // total del mes anterior: agrega sus filas de comparación bajo el TOTAL GENERAL
   unidades = null, // desglose por inmueble (solo mes en vivo): agrega las hojas de detalle
+  opcionesDetalle = {}, // agrupación del detallado (Oliv: por torre), ver agregarHojaConsolidadoDetallado
 }) {
   const inicioDeGrupo = new Set(grupos.map((_, i) => columnas[grupos.slice(0, i).reduce((s, g) => s + g.span, 0)]?.key));
 
   const wb = new ExcelJS.Workbook();
   if (unidades?.length) {
-    agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, tonos, unidades, etiquetaEtapa, comparacion });
+    agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, tonos, unidades, etiquetaEtapa, comparacion, ...opcionesDetalle });
     return descargarLibro(wb, datos, prefijoArchivo);
   }
   const ws = wb.addWorksheet('Consolidado');

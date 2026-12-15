@@ -21,8 +21,8 @@ export function getMesesResumen() {
   return client.get('/negocios/resumen-etapas/meses');
 }
 
-export function getDesgloseConsolidado() {
-  return client.get('/negocios/resumen-etapas/desglose');
+export function getDesgloseConsolidado(mes) {
+  return client.get(`/negocios/resumen-etapas/desglose${toQuery({ mes })}`);
 }
 
 export function getResumenEtapas(mes) {

@@ -11,12 +11,6 @@ export const MODOS_SYNC_OLIV = [
   { value: 'todo', label: 'Sincronizar todo', descripcion: 'Vuelve a traer todo lo que cumple la regla y quita lo que ya no la cumple (tarda más).' },
 ];
 
-// Formatos en que se exporta el Consolidado del Resumen (Baía Kristal y Oliv).
-export const FORMATOS_EXPORTAR_CONSOLIDADO = [
-  { value: 'xlsx', label: 'Exportar Excel', descripcion: 'Hoja de cálculo (.xlsx) con las mismas columnas y valores que ves en pantalla.' },
-  { value: 'pdf', label: 'Exportar PDF', descripcion: 'Documento horizontal (A4) listo para compartir o imprimir.' },
-];
-
 // opciones: [{ value, label, descripcion }]; `Icono` y `ariaLabelFlecha` permiten usarlo para algo distinto a sincronizar.
 // `ejecutarAlElegir`: elegir una opción de la lista también la ejecuta (para exportar; sincronizar no lo usa, así un
 // "Sincronizar todo" nunca se lanza al solo cambiar el modo).

@@ -24,15 +24,16 @@ import { etiquetaMesLarga } from '../../components/ui/SelectorMes.jsx';
 import { SelectorAnio } from '../../components/ui/SelectorAnio.jsx';
 import { MultiSelect } from '../../components/ui/MultiSelect.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { SyncModoButton, FORMATOS_EXPORTAR_CONSOLIDADO } from '../../components/SyncModoButton.jsx';
+import { SyncModoButton } from '../../components/SyncModoButton.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { InfoTooltip } from '../../components/ui/InfoTooltip.jsx';
 import { useEstadoRetorno } from '../../hooks/useEstadoRetorno.js';
 import { useModoEnfocado } from '../../hooks/useModoEnfocado.js';
 import {
   getMesesResumenOliv, getResumenTorresOliv,
-  getDashboardRecaudoOliv, getResumenStatsOliv,
+  getDashboardRecaudoOliv, getResumenStatsOliv, getDesgloseConsolidadoOliv,
 } from '../../api/olivResumen.js';
+import { exportarConsolidadoExcel } from '../resumen/consolidadoExcel.js';
 import { EsperadoRecaudadoChart, fmtDia, fmtMes } from '../dashboard/charts/EsperadoRecaudadoChart.jsx';
 import { KpiMatriz } from '../resumen/KpiMatriz.jsx';
 import { FiltroCompacto } from '../dashboard/Tablero.jsx';
@@ -131,7 +132,14 @@ function formatFechaCorte(iso) {
   return new Date(iso).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-const NOTA_CARTERA_5D = 'Cuotas de la Cuota Inicial con más de 5 días de atraso, sobre lo esperado a la fecha -- mismo criterio de mora activa usado en el resto del sistema.';
+// Formatos de exportación del Consolidado por Torre: Excel, detallado por inmueble y PDF.
+const FORMATOS_EXPORTAR_OLIV = [
+  { value: 'xlsx', label: 'Exportar Excel', descripcion: 'Hoja de cálculo (.xlsx) con las mismas columnas y valores que ves en pantalla.' },
+  { value: 'xlsx-detalle', label: 'Descargar detallado Excel', descripcion: 'Una sola hoja con cada torre y debajo sus inmuebles (con referencia de recaudo). En el mes en vivo y en los meses cerrados desde diciembre de 2026.' },
+  { value: 'pdf', label: 'Exportar PDF', descripcion: 'Documento horizontal (A4) listo para compartir o imprimir.' },
+];
+
+const NOTA_CARTERA_5D ='Cuotas de la Cuota Inicial con más de 5 días de atraso, sobre lo esperado a la fecha -- mismo criterio de mora activa usado en el resto del sistema.';
 
 const GRUPOS_BASE = [
   { label: 'Cifras generales', tono: 'info' },
@@ -432,6 +440,40 @@ export function OlivResumenPage() {
     }
   }
 
+  // Detallado: cada torre con sus inmuebles debajo (misma hoja que el detallado de Baía Kristal). En vivo se calcula; un
+  // mes cerrado lo trae si se guardó al cerrarlo (desde dic. 2026).
+  async function handleExportDetallado() {
+    if (!datos) return;
+    if (!datos.enVivo && !datos.tieneDesglose) {
+      setError('Este mes no tiene detallado guardado: el detallado de los meses cerrados existe desde diciembre de 2026 (los anteriores solo guardaron los totales).');
+      return;
+    }
+    setExportandoConsolidado(true);
+    try {
+      const { unidades } = (await getDesgloseConsolidadoOliv(datos.enVivo ? undefined : datos.mes)).data;
+      await exportarConsolidadoExcel({
+        datos, columnas: COLUMNAS, grupos: GRUPOS, tonos: TONOS_EXCEL,
+        encabezadoPrimera: 'TORRE',
+        filasDatos: datos.torres,
+        etiquetaFila: (fila) => fila.torre,
+        prefijoArchivo: 'Consolidado Cartera Oliv',
+        unidades,
+        opcionesDetalle: {
+          filasDatos: datos.torres,
+          claveFila: 'torre',
+          etiquetaFila: (fila) => fila.torre,
+          encabezadoPrimera: 'Torre / Inmueble',
+          etiquetaInmueble: (u) => u.unidad ?? '',
+          clavesExtra: ['diasVencimientoActual'],
+        },
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExportandoConsolidado(false);
+    }
+  }
+
   async function handleExportConsolidado() {
     if (!datos) return;
     setExportandoConsolidado(true);
@@ -627,10 +669,14 @@ export function OlivResumenPage() {
           </div>
           {datos?.enVivo && <Badge variant="info">En vivo</Badge>}
           <SyncModoButton
-            opciones={FORMATOS_EXPORTAR_CONSOLIDADO}
+            opciones={FORMATOS_EXPORTAR_OLIV}
             modo={formatoExport}
             onModo={setFormatoExport}
-            onEjecutar={(fmt) => (fmt === 'xlsx' ? handleExportConsolidado() : handleExportConsolidadoPdf())}
+            onEjecutar={(fmt) => {
+              if (fmt === 'pdf') return handleExportConsolidadoPdf();
+              if (fmt === 'xlsx-detalle') return handleExportDetallado();
+              return handleExportConsolidado();
+            }}
             disabled={!datos || exportandoConsolidado || exportandoPdf}
             Icono={Download}
             ariaLabelFlecha="Elegir formato de exportación"

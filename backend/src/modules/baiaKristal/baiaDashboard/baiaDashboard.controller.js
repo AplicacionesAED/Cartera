@@ -29,7 +29,7 @@ const resumenEtapas = asyncHandler(async (req, res) => {
   ok(res, resultado);
 });
 
-const desgloseConsolidado = asyncHandler(async (req, res) => ok(res, await service.obtenerDesgloseConsolidado()));
+const desgloseConsolidado = asyncHandler(async (req, res) => ok(res, await service.obtenerDesgloseMes(req.query.mes)));
 
 const cerrarMes = asyncHandler(async (req, res) => ok(res, (await service.cerrarMesAnteriorSiFalta()) ?? { message: 'El mes anterior ya tenía una foto guardada' }));
 

@@ -26,6 +26,8 @@ const mesesResumen = asyncHandler(async (req, res) => ok(res, await service.obte
 
 const resumenTorres = asyncHandler(async (req, res) => ok(res, await service.obtenerResumenCarteraMes(req.query.mes)));
 
+const desgloseConsolidado = asyncHandler(async (req, res) => ok(res, await service.obtenerDesgloseMes(req.query.mes)));
+
 // Solo admin -- mismo criterio que cerrarMesAnteriorSiFalta de Baía Kristal
 // (sin cron todavía, trigger manual mientras tanto).
 const cerrarMes = asyncHandler(async (req, res) => {
@@ -33,4 +35,4 @@ const cerrarMes = asyncHandler(async (req, res) => {
   ok(res, { message: fila ? 'Mes cerrado correctamente' : 'El mes anterior ya estaba cerrado', fila });
 });
 
-module.exports = { dashboardRecaudo, resumenStats, mesesResumen, resumenTorres, cerrarMes, carteraMora };
+module.exports = { dashboardRecaudo, resumenStats, mesesResumen, resumenTorres, desgloseConsolidado, cerrarMes, carteraMora };

@@ -44,10 +44,10 @@ import r from '../../components/ui/Registro.module.css';
 import dashStyles from '../dashboard/Dashboard.module.css';
 import styles from './ResumenPage.module.css';
 
-// Formatos de exportación del Consolidado de Baía Kristal (Oliv usa FORMATOS_EXPORTAR_CONSOLIDADO, sin detallado).
+// Formatos de exportación del Consolidado de Baía Kristal (Oliv tiene los suyos, por torre, en OlivResumenPage.jsx).
 const FORMATOS_EXPORTAR_BAIA = [
   { value: 'xlsx', label: 'Descargar consolidado Excel', descripcion: 'Hoja de cálculo (.xlsx) con las mismas columnas y valores que ves en pantalla.' },
-  { value: 'xlsx-detalle', label: 'Descargar detallado Excel', descripcion: 'Una sola hoja con cada etapa y debajo sus inmuebles (con referencia de recaudo). Solo en el mes en vivo.' },
+  { value: 'xlsx-detalle', label: 'Descargar detallado Excel', descripcion: 'Una sola hoja con cada etapa y debajo sus inmuebles (con referencia de recaudo). En el mes en vivo y en los meses cerrados desde diciembre de 2026.' },
   { value: 'pdf', label: 'Exportar PDF', descripcion: 'Documento horizontal (A4) listo para compartir o imprimir.' },
 ];
 
@@ -496,8 +496,8 @@ export function ResumenPage() {
     if (!datos) return;
     setExportandoExcel(true);
     try {
-      // El detallado (una fila por inmueble) solo existe en vivo: los meses cerrados guardan únicamente los totales por etapa.
-      const unidades = detallado && datos.enVivo ? (await getDesgloseConsolidado()).data.unidades : null;
+      // El detallado (una fila por inmueble): en vivo se calcula; un mes cerrado lo trae si se guardó al cerrarlo (desde dic. 2026).
+      const unidades = detallado && (datos.enVivo || datos.tieneDesglose) ? (await getDesgloseConsolidado(datos.enVivo ? undefined : datos.mes)).data.unidades : null;
       await exportarConsolidadoExcel({ datos, columnas: COLUMNAS, grupos: GRUPOS, tonos: TONOS_EXCEL, etiquetaEtapa, unidades, comparacion });
     } catch (err) {
       setError(err.message);
@@ -613,7 +613,7 @@ export function ResumenPage() {
               onModo={setFormatoExport}
               onEjecutar={(fmt) => {
                 if (fmt === 'pdf') return handleExportConsolidadoPdf();
-                if (fmt === 'xlsx-detalle' && !datos?.enVivo) return setError('El detallado solo existe en el mes en vivo: los meses cerrados guardan únicamente los totales por etapa.');
+                if (fmt === 'xlsx-detalle' && !datos?.enVivo && !datos?.tieneDesglose) return setError('Este mes no tiene detallado guardado: el detallado de los meses cerrados existe desde diciembre de 2026 (los anteriores solo guardaron los totales).');
                 return handleExportConsolidadoExcel(fmt === 'xlsx-detalle');
               }}
               disabled={!datos || exportandoExcel || exportandoPdf}
@@ -624,7 +624,7 @@ export function ResumenPage() {
           </div>
         </div>
         <ConsolidadoCarteraEtapa data={datos} comparacion={comparacion} />
-        <p className={styles.avisoMeses}>{meses.length <= 1 ? 'Todavía no hay meses cerrados para navegar: se guarda una foto automáticamente al cierre de cada mes.' : 'Los meses cerrados guardan una foto de los totales por etapa. El Excel detallado por negocio solo existe para el mes en vivo.'}</p>
+        <p className={styles.avisoMeses}>{meses.length <= 1 ? 'Todavía no hay meses cerrados para navegar: se guarda una foto automáticamente al cierre de cada mes.' : 'Los meses cerrados guardan una foto de los totales por etapa. El Excel detallado por negocio existe para el mes en vivo y para los meses cerrados desde diciembre de 2026.'}</p>
       </div>
 
       {/* Tendencia: plan de pagos vs. recaudo real */}

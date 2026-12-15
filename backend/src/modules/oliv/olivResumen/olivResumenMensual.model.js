@@ -10,6 +10,7 @@ const OlivResumenMensual = sequelize.define(
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     mes: { type: DataTypes.STRING(7), allowNull: false, unique: true }, // "YYYY-MM"
     datos: { type: DataTypes.JSONB, allowNull: false },
+    desglose: { type: DataTypes.JSONB, allowNull: true }, // detalle por inmueble al cierre (null en meses cerrados antes de dic. 2026)
   },
   { tableName: 'oliv_resumen_mensual', underscored: true, createdAt: 'creado_en', updatedAt: false }
 );

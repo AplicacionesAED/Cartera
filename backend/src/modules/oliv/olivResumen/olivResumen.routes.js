@@ -16,6 +16,7 @@ router.get('/dashboard-recaudo', requireAuth, requireModulo(['oliv-resumen', 'ol
 router.get('/cartera-mora', requireAuth, requireModulo('oliv-cartera-mora'), controller.carteraMora);
 router.get('/resumen-torres/meses', requireAuth, requireModulo('oliv-resumen'), controller.mesesResumen);
 router.get('/resumen-torres', requireAuth, requireModulo('oliv-resumen'), controller.resumenTorres);
+router.get('/resumen-torres/desglose', requireAuth, requireModulo('oliv-resumen'), controller.desgloseConsolidado);
 // Sin cron todavia (mismo criterio que Baía Kristal) -- trigger manual para
 // cerrar el mes anterior mientras tanto.
 router.post('/resumen-torres/cerrar-mes', requireAuth, requireAdmin, controller.cerrarMes);

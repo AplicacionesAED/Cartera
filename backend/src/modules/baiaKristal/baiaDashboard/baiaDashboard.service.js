@@ -7,6 +7,7 @@
 // confirmadas una por una en producción, no UI, así que no se simplifica.
 const { QueryTypes, Op } = require('sequelize');
 const sequelize = require('../../../config/db');
+const ApiError = require('../../../utils/ApiError');
 const { lista, filtrarCascadaEnMemoria } = require('../../../utils/filtros');
 const { PRIORIDAD_ESTADO_SQL } = require('../baiaVinculo/baiaVinculoResolver');
 const InventarioItem = require('../baiaInventario/baiaInventarioItem.model');
@@ -921,9 +922,20 @@ async function obtenerResumenCarteraMes(mes) {
     const datos = await obtenerResumenPorEtapa();
     return { ...datos, mes: mesActual, etiqueta: etiquetaMes(mesActual), enVivo: true };
   }
-  const fila = await ResumenCarteraMensual.findOne({ where: { mes } });
+  const fila = await ResumenCarteraMensual.findOne({
+    where: { mes },
+    attributes: ['mes', 'datos', [sequelize.literal('desglose IS NOT NULL'), 'tieneDesglose']],
+  });
   if (!fila) return null;
-  return { ...fila.datos, mes: fila.mes, etiqueta: etiquetaMes(fila.mes), enVivo: false };
+  return { ...fila.datos, mes: fila.mes, etiqueta: etiquetaMes(fila.mes), enVivo: false, tieneDesglose: fila.get('tieneDesglose') === true };
+}
+
+// Desglose de un mes: el en vivo se calcula; uno cerrado sale de lo guardado al cerrarlo (desde dic. 2026).
+async function obtenerDesgloseMes(mes) {
+  if (!mes || mes === mesKeyDeFecha(new Date())) return obtenerDesgloseConsolidado();
+  const fila = await ResumenCarteraMensual.findOne({ where: { mes }, attributes: ['desglose'] });
+  if (!fila?.desglose) throw new ApiError(404, 'Este mes no tiene detallado guardado: el detallado de los meses cerrados existe desde diciembre de 2026 (los anteriores solo guardaron los totales).');
+  return fila.desglose;
 }
 
 // Cierra el mes anterior si todavía no tiene foto guardada. Sin cron
@@ -934,7 +946,9 @@ async function cerrarMesAnteriorSiFalta() {
   const yaExiste = await ResumenCarteraMensual.findOne({ where: { mes } });
   if (yaExiste) return null;
   const datos = await obtenerResumenPorEtapa();
-  return ResumenCarteraMensual.create({ mes, datos });
+  // El detalle por inmueble se guarda en el mismo momento que los totales, para que el detallado del mes cuadre con ellos.
+  const desglose = await obtenerDesgloseConsolidado();
+  return ResumenCarteraMensual.create({ mes, datos, desglose });
 }
 
 async function obtenerStats() {
@@ -1041,6 +1055,7 @@ module.exports = {
   obtenerMesesDisponiblesResumen,
   obtenerResumenCarteraMes,
   obtenerDesgloseConsolidado,
+  obtenerDesgloseMes,
   cerrarMesAnteriorSiFalta,
   obtenerStats,
   obtenerResumenStats,

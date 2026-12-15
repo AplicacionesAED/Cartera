@@ -36,6 +36,8 @@
 //     sin reescribirlo; lo que cambia es solo el texto visible.
 const { lista } = require('../../../utils/filtros');
 const { Op } = require('sequelize');
+const sequelize = require('../../../config/db');
+const ApiError = require('../../../utils/ApiError');
 const { conciliar, mesKey, diaKey, periodoVacio, acumularPorPeriodo } = require('../../baiaKristal/baiaDashboard/conciliacion');
 const centroAplicacionesDb = require('../../../utils/centroAplicacionesDb');
 const { limpiarNombreContacto, ETAPA_MINIMA_ORDER, ETAPA_8_STAGE_ID } = require('../../../utils/olivHelpers');
@@ -685,6 +687,42 @@ async function obtenerResumenPorTorre() {
   return { torres, total, fechaCorte };
 }
 
+// Desglose del Consolidado por Torre: una fila por inmueble de las mismas torres, con lo que aporta a cada columna (mismo
+// criterio que `obtenerResumenPorTorre`: vendida = tiene Oportunidad). Igual que en Baía Kristal, la torre netea
+// (max(0, ventas - recaudo)); por inmueble `pendienteTotal` es lo que falta y `saldoAFavor` lo que pagó de más.
+async function obtenerDesgloseConsolidado() {
+  const { filas } = await obtenerCache();
+  const unidades = [];
+  for (const f of filas) {
+    if (f.torre == null) continue;
+    const vendido = f.oportunidadId != null;
+    const base = {
+      torre: f.torre, unidad: f.unidad,
+      estado: vendido ? 'Vendida' : 'Disponible',
+      referencia: vendido ? f.referenciaRecaudo : null, comprador: f.comprador,
+      valorUnidadDisponible: !vendido ? f.valorInmueble ?? null : null,
+    };
+    if (!vendido) { unidades.push(base); continue; }
+    const venta = f.valorInmueble ?? 0;
+    const cuotaInicial = f.valorCuotaInicial ?? 0;
+    const recaudado = f.totalAbonado ?? 0;
+    const diferencia = venta - recaudado;
+    const pendienteCuotaInicial = Math.max(0, cuotaInicial - recaudado);
+    unidades.push({
+      ...base,
+      valorVenta: venta, cuotaInicial,
+      recaudado, recaudadoCuotaInicial: f.abonadoCuotaInicial ?? 0,
+      pendienteTotal: Math.max(0, diferencia), saldoAFavor: Math.max(0, -diferencia),
+      pendienteCuotaInicial,
+      pendienteCredito: Math.max(0, diferencia) - pendienteCuotaInicial,
+      montoEnMoraInicial: f.montoEnMoraInicial ?? 0, maxDiasAtrasoInicial: f.maxDiasAtrasoInicial ?? 0,
+      diasVencimientoActual: f.maxDiasAtraso ?? 0,
+    });
+  }
+  unidades.sort((x, y) => String(x.torre).localeCompare(String(y.torre), 'es', { numeric: true }) || String(x.unidad ?? '').localeCompare(String(y.unidad ?? ''), 'es', { numeric: true }));
+  return { unidades, fechaCorte: new Date().toISOString() };
+}
+
 function mesKeyDeFecha(fecha) {
   return `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth() + 1).padStart(2, '0')}`;
 }
@@ -715,9 +753,20 @@ async function obtenerResumenCarteraMes(mes) {
     const datos = await obtenerResumenPorTorre();
     return { ...datos, mes: mesActual, etiqueta: etiquetaMes(mesActual), enVivo: true };
   }
-  const fila = await OlivResumenMensual.findOne({ where: { mes } });
+  const fila = await OlivResumenMensual.findOne({
+    where: { mes },
+    attributes: ['mes', 'datos', [sequelize.literal('desglose IS NOT NULL'), 'tieneDesglose']],
+  });
   if (!fila) return null;
-  return { ...fila.datos, mes: fila.mes, etiqueta: etiquetaMes(fila.mes), enVivo: false };
+  return { ...fila.datos, mes: fila.mes, etiqueta: etiquetaMes(fila.mes), enVivo: false, tieneDesglose: fila.get('tieneDesglose') === true };
+}
+
+// Desglose de un mes: el en vivo se calcula; uno cerrado sale de lo guardado al cerrarlo (desde dic. 2026).
+async function obtenerDesgloseMes(mes) {
+  if (!mes || mes === mesKeyDeFecha(new Date())) return obtenerDesgloseConsolidado();
+  const fila = await OlivResumenMensual.findOne({ where: { mes }, attributes: ['desglose'] });
+  if (!fila?.desglose) throw new ApiError(404, 'Este mes no tiene detallado guardado: el detallado de los meses cerrados existe desde diciembre de 2026 (los anteriores solo guardaron los totales).');
+  return fila.desglose;
 }
 
 // Cierra el mes anterior si todavía no tiene foto guardada -- mismo patrón
@@ -728,7 +777,9 @@ async function cerrarMesAnteriorSiFalta() {
   const yaExiste = await OlivResumenMensual.findOne({ where: { mes } });
   if (yaExiste) return null;
   const datos = await obtenerResumenPorTorre();
-  return OlivResumenMensual.create({ mes, datos });
+  // El detalle por inmueble se guarda en el mismo momento que los totales, para que el detallado del mes cuadre con ellos.
+  const desglose = await obtenerDesgloseConsolidado();
+  return OlivResumenMensual.create({ mes, datos, desglose });
 }
 
 module.exports = {
@@ -738,6 +789,8 @@ module.exports = {
   obtenerResumenPorTorre,
   obtenerMesesDisponiblesResumen,
   obtenerResumenCarteraMes,
+  obtenerDesgloseConsolidado,
+  obtenerDesgloseMes,
   cerrarMesAnteriorSiFalta,
   obtenerCarteraMora,
   invalidarCacheResumenOliv,

@@ -31,10 +31,12 @@ function valorInmueble(key, u) {
   const vendida = u.estado === 'Vendida';
   switch (key) {
     case 'uniTotales': return 1;
-    case 'uniVendidasFidu': return vendida ? 1 : 0;
+    case 'uniVendidasFidu':
+    case 'uniVendidas': return vendida ? 1 : 0; // uniVendidas: Consolidado por Torre de Oliv
     case 'uniDisponible': return vendida ? 0 : 1;
     case 'valorTotalUnidadesDisponibles': return vendida ? null : u.valorUnidadDisponible ?? 0;
-    case 'valorTotalVentasFiduciaria': return vendida ? u.valorVenta : null;
+    case 'valorTotalVentasFiduciaria':
+    case 'valorTotalVentas': return vendida ? u.valorVenta : null;
     case 'valorCuotasIniciales': return vendida ? u.cuotaInicial : null;
     case 'valorTotalVenta': return vendida ? u.valorVenta : u.valorUnidadDisponible ?? 0;
     case 'recaudoReal': return vendida ? u.recaudado : null;
@@ -69,19 +71,19 @@ export const formatoDe = (key) => {
 
 // Vencimiento por cliente (después de "Saldo a favor"): qué sigue sin pagar y qué tan tarde pagó lo pagado.
 const EXTRA_COLUMNAS = [
-  { label: 'Fecha límite vencida más antigua (sin pagar)', fmt: 'dd/mm/yyyy', ancho: 22 },
-  { label: 'Días de vencimiento actual (sin pagar)', fmt: FORMATO_PESOS, ancho: 18 },
-  { label: 'Máx. días de atraso al pagar (fecha del pago − fecha límite)', fmt: FORMATO_PESOS, ancho: 24 },
+  { key: 'fechaLimiteVencidaMasAntigua', label: 'Fecha límite vencida más antigua (sin pagar)', fmt: 'dd/mm/yyyy', ancho: 22 },
+  { key: 'diasVencimientoActual', label: 'Días de vencimiento actual (sin pagar)', fmt: FORMATO_PESOS, ancho: 18 },
+  { key: 'maxDiasAtrasoAlPagar', label: 'Máx. días de atraso al pagar (fecha del pago − fecha límite)', fmt: FORMATO_PESOS, ancho: 24 },
 ];
 const fechaUtc = (iso) => (iso ? new Date(`${iso}T00:00:00Z`) : null);
-function extrasInmueble(u) {
-  if (u.estado !== 'Vendida') return EXTRA_COLUMNAS.map(() => null);
-  return [fechaUtc(u.fechaLimiteVencidaMasAntigua), u.diasVencimientoActual, u.maxDiasAtrasoAlPagar];
+function extrasInmueble(u, extras) {
+  if (u.estado !== 'Vendida') return extras.map(() => null);
+  return extras.map((c) => (c.key === 'fechaLimiteVencidaMasAntigua' ? fechaUtc(u[c.key]) : u[c.key]));
 }
 // Fila de etapa o total: sin fecha; días = el mayor.
-function extrasAgregado(lista) {
+function extrasAgregado(lista, extras) {
   const v = lista.filter((u) => u.estado === 'Vendida');
-  return [null, Math.max(0, ...v.map((u) => u.diasVencimientoActual ?? 0)), Math.max(0, ...v.map((u) => u.maxDiasAtrasoAlPagar ?? 0))];
+  return extras.map((c) => (c.key === 'fechaLimiteVencidaMasAntigua' ? null : Math.max(0, ...v.map((u) => u[c.key] ?? 0))));
 }
 
 // Filas bajo el TOTAL: el mismo total del mes anterior, Variación (Δ) y Variación % (números reales con su formato;
@@ -119,7 +121,19 @@ export function agregarFilasComparacionExcel(ws, filaInicio, { columnas, colInic
   return r;
 }
 
-export function agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, tonos, unidades, etiquetaEtapa, comparacion = null }) {
+// Por defecto agrupa por ETAPA (Baía Kristal); Oliv pasa sus torres: `filasDatos` (filas resumen), `claveFila` (campo
+// del inmueble que lo ubica en su fila), `etiquetaFila`, `encabezadoPrimera`, `etiquetaInmueble` (1.ª columna del
+// inmueble) y `clavesExtra` (columnas de vencimiento que trae ese proyecto).
+export function agregarHojaConsolidadoDetallado(wb, {
+  datos, columnas, grupos, tonos, unidades, etiquetaEtapa, comparacion = null,
+  filasDatos = datos.etapas,
+  claveFila = 'etapa',
+  etiquetaFila = (fila) => etiquetaEtapa(fila.etapa),
+  encabezadoPrimera = ID_COLUMNAS[0].label,
+  etiquetaInmueble = (u) => u.frente ?? '',
+  clavesExtra = EXTRA_COLUMNAS.map((c) => c.key),
+}) {
+  const EXTRAS = EXTRA_COLUMNAS.filter((c) => clavesExtra.includes(c.key));
   const ws = wb.addWorksheet('Consolidado');
   const nId = ID_COLUMNAS.length;
   const colFavor = nId + columnas.length + 1;
@@ -128,12 +142,12 @@ export function agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, t
   ID_COLUMNAS.forEach((c, i) => { ws.getColumn(i + 1).width = c.ancho; });
   columnas.forEach((_, i) => { ws.getColumn(nId + i + 1).width = 20; });
   ws.getColumn(colFavor).width = 22;
-  EXTRA_COLUMNAS.forEach((c, i) => { ws.getColumn(colFavor + 1 + i).width = c.ancho; });
+  EXTRAS.forEach((c, i) => { ws.getColumn(colFavor + 1 + i).width = c.ancho; });
 
   // Encabezados: fila 1 = grupos, fila 2 = columnas (igual que el Consolidado).
   ws.mergeCells(1, 1, 2, 1);
   const primera = ws.getCell(1, 1);
-  primera.value = ID_COLUMNAS[0].label;
+  primera.value = encabezadoPrimera;
   primera.font = { bold: true };
   primera.alignment = { vertical: 'middle', horizontal: 'left' };
   ID_COLUMNAS.slice(1).forEach((c, i) => {
@@ -170,7 +184,7 @@ export function agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, t
   hFavor.value = 'Saldo a favor (pagó de más)';
   hFavor.font = { bold: true, size: 10 };
   hFavor.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-  EXTRA_COLUMNAS.forEach((c, i) => {
+  EXTRAS.forEach((c, i) => {
     ws.mergeCells(1, colFavor + 1 + i, 2, colFavor + 1 + i);
     const h = ws.getCell(1, colFavor + 1 + i);
     h.value = c.label;
@@ -180,10 +194,10 @@ export function agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, t
   ws.getRow(1).height = 20;
   ws.getRow(2).height = 48;
 
-  const porEtapa = new Map();
+  const porFila = new Map();
   for (const u of unidades) {
-    if (!porEtapa.has(u.etapa)) porEtapa.set(u.etapa, []);
-    porEtapa.get(u.etapa).push(u);
+    if (!porFila.has(u[claveFila])) porFila.set(u[claveFila], []);
+    porFila.get(u[claveFila]).push(u);
   }
 
   let r = 3;
@@ -217,29 +231,29 @@ export function agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, t
     extras.forEach((v, i) => {
       const ce = row.getCell(colFavor + 1 + i);
       ce.value = v;
-      ce.numFmt = EXTRA_COLUMNAS[i].fmt;
+      ce.numFmt = EXTRAS[i].fmt;
       ce.alignment = { horizontal: 'right' };
       if (esResumen) ce.font = { bold: true };
     });
-    const ultima = colFavor + EXTRA_COLUMNAS.length;
+    const ultima = colFavor + EXTRAS.length;
     if (esTotal) { for (let k = 1; k <= ultima; k++) { const c = row.getCell(k); c.fill = fillSolida(BG_TOTAL); c.font = { bold: true }; } }
     else if (esResumen) { for (let k = 1; k <= nId; k++) row.getCell(k).fill = fillSolida(BG_TOTAL); cf.font = { bold: true }; }
   };
 
-  for (const fila of datos.etapas) {
-    const lista = porEtapa.get(fila.etapa) ?? [];
+  for (const fila of filasDatos) {
+    const lista = porFila.get(fila[claveFila]) ?? [];
     escribirFila(fila, {
-      etiqueta: etiquetaEtapa(fila.etapa), esResumen: true,
+      etiqueta: etiquetaFila(fila), esResumen: true,
       valorColumna: (key) => valorResumen(key, fila),
       favor: lista.reduce((s, u) => s + (u.saldoAFavor ?? 0), 0) / 1_000_000_000,
-      extras: extrasAgregado(lista),
+      extras: extrasAgregado(lista, EXTRAS),
     });
     for (const u of lista) {
       escribirFila(u, {
-        etiqueta: u.frente ?? '', inmueble: u,
+        etiqueta: etiquetaInmueble(u), inmueble: u,
         valorColumna: (key) => aMM(key, valorInmueble(key, u)),
         favor: u.estado === 'Vendida' ? u.saldoAFavor / 1_000_000_000 : null,
-        extras: extrasInmueble(u),
+        extras: extrasInmueble(u, EXTRAS),
       });
     }
   }
@@ -247,12 +261,12 @@ export function agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, t
     etiqueta: 'TOTAL GENERAL', esTotal: true,
     valorColumna: (key) => valorResumen(key, datos.total),
     favor: unidades.reduce((s, u) => s + (u.saldoAFavor ?? 0), 0) / 1_000_000_000,
-    extras: extrasAgregado(unidades),
+    extras: extrasAgregado(unidades, EXTRAS),
   });
 
   if (comparacion?.previo?.total) {
     // Separada del grupo de inmuebles (nivel de esquema 0) para que no se pliegue con ellos.
-    agregarFilasComparacionExcel(ws, r, { columnas, colInicio: nId + 1, comparacion, total: datos.total, ultimaCol: colFavor + EXTRA_COLUMNAS.length });
+    agregarFilasComparacionExcel(ws, r, { columnas, colInicio: nId + 1, comparacion, total: datos.total, ultimaCol: colFavor + EXTRAS.length });
   }
 
   ws.properties.outlineProperties = { summaryBelow: false };
