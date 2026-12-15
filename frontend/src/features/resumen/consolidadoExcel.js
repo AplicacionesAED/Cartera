@@ -2,7 +2,8 @@
 // color por grupo que el PDF (consolidadoPdf.js). Recibe las columnas y grupos de la página para no duplicar la
 // definición de la tabla. Por defecto arma el consolidado por ETAPA de Baía Kristal.
 //
-// Nombre del archivo: "Consolidado Cartera - <Mes del consolidado> - exportado <AAAA-MM-DD>.xlsx" (igual que el PDF).
+// Nombre del archivo: lo arma quien llama con nombreArchivoResumen (nombreArchivo.js): proyecto, contenido, mes, en vivo o
+// cerrado, comparación y fecha/hora de exportación.
 import ExcelJS from 'exceljs';
 import { agregarHojaConsolidadoDetallado, agregarFilasComparacionExcel, valorResumen, formatoDe } from './desgloseExcel.js';
 
@@ -10,22 +11,12 @@ const EXCEL_BORDE_GRUPO = { left: { style: 'medium', color: { argb: 'FFC3CBD6' }
 const EXCEL_BG_TOTAL = 'FFEEF1F5';
 const fillSolida = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 
-// AAAA-MM-DD en hora de Bogotá (no la del equipo, para que el nombre sea el mismo para todos).
-function fechaBogota(fecha = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(fecha);
-}
-
-export function nombreArchivoConsolidadoExcel(etiquetaMes, prefijo = 'Consolidado Cartera', fecha = new Date()) {
-  const mes = String(etiquetaMes || 'sin mes').replace(/[\\/:*?"<>|]/g, '').trim();
-  return `${prefijo} - ${mes} - exportado ${fechaBogota(fecha)}.xlsx`;
-}
-
 export async function exportarConsolidadoExcel({
   datos, columnas, grupos, tonos, etiquetaEtapa,
   encabezadoPrimera = 'ETAPA',
   filasDatos = datos.etapas,
   etiquetaFila = (fila) => etiquetaEtapa(fila.etapa),
-  prefijoArchivo = 'Consolidado Cartera',
+  nombreArchivo, // ver nombreArchivoResumen
   comparacion = null, // total del mes anterior: agrega sus filas de comparación bajo el TOTAL GENERAL
   unidades = null, // desglose por inmueble (solo mes en vivo): agrega las hojas de detalle
   opcionesDetalle = {}, // agrupación del detallado (Oliv: por torre), ver agregarHojaConsolidadoDetallado
@@ -35,7 +26,7 @@ export async function exportarConsolidadoExcel({
   const wb = new ExcelJS.Workbook();
   if (unidades?.length) {
     agregarHojaConsolidadoDetallado(wb, { datos, columnas, grupos, tonos, unidades, etiquetaEtapa, comparacion, ...opcionesDetalle });
-    return descargarLibro(wb, datos, prefijoArchivo);
+    return descargarLibro(wb, nombreArchivo);
   }
   const ws = wb.addWorksheet('Consolidado');
 
@@ -105,16 +96,16 @@ export async function exportarConsolidadoExcel({
 
   ws.views = [{ state: 'frozen', xSplit: 1, ySplit: 2 }];
 
-  await descargarLibro(wb, datos, prefijoArchivo);
+  await descargarLibro(wb, nombreArchivo);
 }
 
-async function descargarLibro(wb, datos, prefijoArchivo) {
+async function descargarLibro(wb, nombreArchivo) {
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = nombreArchivoConsolidadoExcel(datos.etiqueta, prefijoArchivo);
+  a.download = nombreArchivo;
   a.click();
   URL.revokeObjectURL(url);
 }

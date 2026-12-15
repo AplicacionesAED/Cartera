@@ -42,6 +42,7 @@ import r from '../../components/ui/Registro.module.css';
 import { SeccionCarteraOliv } from './SeccionCarteraOliv.jsx';
 import { Tabs } from '../../components/ui/Tabs.jsx';
 import { exportarConsolidadoPdf } from '../resumen/consolidadoPdf.js';
+import { nombreArchivoResumen } from '../resumen/nombreArchivo.js';
 import dashStyles from '../dashboard/Dashboard.module.css';
 import styles from '../resumen/ResumenPage.module.css';
 
@@ -431,7 +432,7 @@ export function OlivResumenPage() {
         filasDatos: datos.torres,
         etiquetaFila: (fila) => fila.torre,
         nota: 'Consolidado de cartera de Oliv calculado sobre la conciliación real de sus negocios.',
-        prefijoArchivo: 'Consolidado Cartera Oliv',
+        nombreArchivo: nombreArchivoResumen({ proyecto: 'Oliv', contenido: 'Consolidado por torre', datos, extension: 'pdf' }),
       });
     } catch (err) {
       setError(err.message);
@@ -456,7 +457,7 @@ export function OlivResumenPage() {
         encabezadoPrimera: 'TORRE',
         filasDatos: datos.torres,
         etiquetaFila: (fila) => fila.torre,
-        prefijoArchivo: 'Consolidado Cartera Oliv',
+        nombreArchivo: nombreArchivoResumen({ proyecto: 'Oliv', contenido: unidades?.length ? 'Consolidado detallado por inmueble' : 'Consolidado por torre', datos, extension: 'xlsx' }),
         unidades,
         opcionesDetalle: {
           filasDatos: datos.torres,
@@ -548,7 +549,7 @@ export function OlivResumenPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `resumen-gerencial-oliv-${datos.mes}.xlsx`;
+      a.download = nombreArchivoResumen({ proyecto: 'Oliv', contenido: 'Consolidado por torre', datos, extension: 'xlsx' });
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {

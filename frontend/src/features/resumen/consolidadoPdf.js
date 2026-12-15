@@ -2,26 +2,16 @@
 // formateados que se ven en pantalla (col.render) y el mismo color por grupo. Recibe las columnas y
 // grupos de ResumenPage para no duplicar la definición de la tabla.
 //
-// Nombre del archivo: "Consolidado Cartera - <Mes del consolidado> - exportado <AAAA-MM-DD>.pdf"
-// (mes que se está viendo, y fecha en que se exportó, en hora de Bogotá).
+// Nombre del archivo: lo arma quien llama con nombreArchivoResumen (nombreArchivo.js): proyecto, contenido, mes, en vivo o
+// cerrado, comparación y fecha/hora de exportación.
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { deltaTexto, deltaPctTexto } from './comparacion.js';
 
 const hexARgb = (argb) => [parseInt(argb.slice(2, 4), 16), parseInt(argb.slice(4, 6), 16), parseInt(argb.slice(6, 8), 16)];
 
-// AAAA-MM-DD en hora de Bogotá (no la del equipo, para que el nombre sea el mismo para todos).
-function fechaBogota(fecha = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(fecha);
-}
-
 function fechaLargaBogota(fecha = new Date()) {
   return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(fecha);
-}
-
-export function nombreArchivoConsolidadoPdf(etiquetaMes, fecha = new Date()) {
-  const mes = String(etiquetaMes || 'sin mes').replace(/[\\/:*?"<>|]/g, '').trim();
-  return `Consolidado Cartera - ${mes} - exportado ${fechaBogota(fecha)}.pdf`;
 }
 
 async function cargarLogo() {
@@ -46,7 +36,7 @@ const NOTA_BAIA_KRISTAL =
   'Ventas fiduciaria y cuotas iniciales: valores de la fiducia. Recaudado: Total pagado de la conciliación. Cartera > 5 días: plan de pagos de Zoho.';
 
 // Por defecto arma el consolidado por ETAPA de Baía Kristal; Oliv (consolidado por TORRE) pasa `titulo`,
-// `encabezadoPrimera`, `filasDatos`, `etiquetaFila`, `nota` y `prefijoArchivo`.
+// `encabezadoPrimera`, `filasDatos`, `etiquetaFila`, `nota` y `nombreArchivo`.
 export async function exportarConsolidadoPdf({
   datos, columnas, grupos, tonos, etiquetaEtapa,
   titulo = 'Consolidado de Cartera por Etapa — Baía Kristal',
@@ -54,7 +44,7 @@ export async function exportarConsolidadoPdf({
   filasDatos = datos.etapas,
   etiquetaFila = (fila) => etiquetaEtapa(fila.etapa),
   nota: textoNota = NOTA_BAIA_KRISTAL,
-  prefijoArchivo = 'Consolidado Cartera',
+  nombreArchivo, // ver nombreArchivoResumen
   comparacion = null, // total del mes anterior: agrega sus filas bajo el TOTAL GENERAL
 }) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -158,5 +148,5 @@ export async function exportarConsolidadoPdf({
   const nota = doc.splitTextToSize(textoNota, ancho - margen * 2);
   doc.text(nota, margen, yFin + 5);
 
-  doc.save(nombreArchivoConsolidadoPdf(datos.etiqueta, ahora, prefijoArchivo));
+  doc.save(nombreArchivo);
 }

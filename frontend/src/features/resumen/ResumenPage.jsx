@@ -21,6 +21,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { exportarConsolidadoPdf } from './consolidadoPdf.js';
 import { exportarConsolidadoExcel } from './consolidadoExcel.js';
+import { nombreArchivoResumen } from './nombreArchivo.js';
 import { deltaTexto, deltaPctTexto } from './comparacion.js';
 import { Maximize2, Minimize2, Download } from 'lucide-react';
 import { CampoMes } from '../../components/ui/CampoMes.jsx';
@@ -483,7 +484,10 @@ export function ResumenPage() {
     if (!datos) return;
     setExportandoPdf(true);
     try {
-      await exportarConsolidadoPdf({ datos, columnas: COLUMNAS, grupos: GRUPOS, tonos: TONOS_EXCEL, etiquetaEtapa, comparacion });
+      await exportarConsolidadoPdf({
+        datos, columnas: COLUMNAS, grupos: GRUPOS, tonos: TONOS_EXCEL, etiquetaEtapa, comparacion,
+        nombreArchivo: nombreArchivoResumen({ proyecto: 'Baía Kristal', contenido: 'Consolidado por etapa', datos, comparacion, extension: 'pdf' }),
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -498,7 +502,10 @@ export function ResumenPage() {
     try {
       // El detallado (una fila por inmueble): en vivo se calcula; un mes cerrado lo trae si se guardó al cerrarlo (desde dic. 2026).
       const unidades = detallado && (datos.enVivo || datos.tieneDesglose) ? (await getDesgloseConsolidado(datos.enVivo ? undefined : datos.mes)).data.unidades : null;
-      await exportarConsolidadoExcel({ datos, columnas: COLUMNAS, grupos: GRUPOS, tonos: TONOS_EXCEL, etiquetaEtapa, unidades, comparacion });
+      await exportarConsolidadoExcel({
+        datos, columnas: COLUMNAS, grupos: GRUPOS, tonos: TONOS_EXCEL, etiquetaEtapa, unidades, comparacion,
+        nombreArchivo: nombreArchivoResumen({ proyecto: 'Baía Kristal', contenido: unidades?.length ? 'Consolidado detallado por inmueble' : 'Consolidado por etapa', datos, comparacion, extension: 'xlsx' }),
+      });
     } catch (err) {
       setError(err.message);
     } finally {
