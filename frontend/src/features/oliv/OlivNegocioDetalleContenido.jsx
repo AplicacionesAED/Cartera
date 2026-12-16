@@ -53,6 +53,7 @@ import { formatCelda } from '../../utils/formatCelda.js';
 import { Cifras, DatosLista, EtapaCrm, TarjetaDetalle, iniciales } from '../negocios/PiezasComercial.jsx';
 import p from '../../components/ui/Pagina.module.css';
 import c from '../negocios/PiezasComercial.module.css';
+import { useVistaEnUrl } from '../../hooks/useVistaEnUrl';
 
 function badgeConciliacion(q) {
   if (q.atrasada) return { txt: 'Atrasada', variant: 'danger' };
@@ -300,7 +301,7 @@ function PlanDePagos({ cotizacion }) {
 }
 
 export function OlivNegocioDetalleContenido({ id }) {
-  const [tab, setTab] = useState('resumen');
+  const [tab, setTab] = useVistaEnUrl(['resumen', 'conciliacion', 'movimientos'], 'resumen');
   const [negocio, setNegocio] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

@@ -28,6 +28,7 @@ import { Pagination } from '../../components/ui/Pagination.jsx';
 import { CargaPantalla, ErrorCarga, FilaEstado, VacioSinResultados } from '../../components/estados/index.js';
 import { ariaSort } from '../../hooks/useSortableTable.js';
 import { useEstadoRetorno } from '../../hooks/useEstadoRetorno.js';
+import { useReflejarVista } from '../../hooks/useVistaEnUrl.js';
 import { getCarteraMoraOliv } from '../../api/olivResumen.js';
 import { formatCOP, formatDate } from '../../utils/format.js';
 import { CeldaComprador, ChipDias, ValorVencido } from '../cartera-mora/CarteraCeldas.jsx';
@@ -126,7 +127,8 @@ export function OlivCarteraMoraPage() {
   const [filtros, setFiltros] = useEstadoRetorno('oliv-cartera-mora:filtros', { search: '', torre: [], estadoInmueble: [], vista: 'inicial', rango: '' });
   const [pagina, setPagina] = useEstadoRetorno('oliv-cartera-mora:pagina', 1);
 
-  // Enlaces desde Inicio (?vista=&rango=): aplican esos filtros una vez y limpian la URL.
+  // Enlaces desde Inicio (?vista=&rango=): aplican esos filtros una vez y limpian la URL. Si solo trae ?vista (la pestaña que
+  // useReflejarVista deja en la direccion: recargar, Atras, un enlace copiado), solo elige esa pestaña y respeta los demas filtros.
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
@@ -134,11 +136,16 @@ export function OlivCarteraMoraPage() {
     const rango = searchParams.get('rango');
     const buscar = searchParams.get('buscar');
     if (!vista && !rango && !buscar) return;
+    if (!rango && !buscar) {
+      if (vista === 'contraentrega' || vista === 'inicial') setFiltros((f) => (f.vista === vista ? f : { ...f, vista }));
+      return;
+    }
     setFiltros(() => ({ search: buscar ?? '', torre: [], estadoInmueble: [], vista: vista === 'contraentrega' ? 'contraentrega' : 'inicial', rango: rango ?? '' }));
     setPagina(1);
     setSearchParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useReflejarVista(filtros.vista, 'inicial');
   const [sort, setSort] = useEstadoRetorno('oliv-cartera-mora:sort', { key: null, direction: null });
   const [resultado, setResultado] = useState(null);
   const [cargando, setCargando] = useState(true);

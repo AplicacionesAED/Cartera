@@ -45,6 +45,7 @@ import { exportarConsolidadoPdf } from '../resumen/consolidadoPdf.js';
 import { nombreArchivoResumen } from '../resumen/nombreArchivo.js';
 import dashStyles from '../dashboard/Dashboard.module.css';
 import styles from '../resumen/ResumenPage.module.css';
+import { useVistaEnUrl } from '../../hooks/useVistaEnUrl';
 
 function fmtMoney(v) {
   if (v == null) return '—';
@@ -256,7 +257,7 @@ export function OlivResumenPage() {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
   const [exportandoConsolidado, setExportandoConsolidado] = useState(false);
-  const [vistaInferior, setVistaInferior] = useState('informe'); // 'informe' (tabla) | 'graficas'
+  const [vistaInferior, setVistaInferior] = useVistaEnUrl(['informe', 'graficas'], 'informe'); // 'informe' (tabla) | 'graficas'
   const [formatoExport, setFormatoExport] = useState('xlsx');
   const [exportandoPdf, setExportandoPdf] = useState(false);
 

@@ -29,6 +29,7 @@ import l from '../inventario/Listas.module.css';
 import detalle from '../inventario/InventarioDetallePage.module.css';
 import styles from './ApartamentoDetallePage.module.css';
 import { etiquetaCampoMovimiento, valorCampoMovimiento } from '../../utils/movimientoCampos.js';
+import { useVistaEnUrl } from '../../hooks/useVistaEnUrl';
 
 function formatCOP(val) {
   if (val == null || val === '') return null;
@@ -164,7 +165,7 @@ const pct = (parte, total) => (parte != null && total ? `${Math.round((parte / t
 
 export function ApartamentoDetallePage() {
   const { id, referencia: rawRef } = useParams();
-  const [tab, setTab] = useState('resumen');
+  const [tab, setTab] = useVistaEnUrl(['resumen', 'financiero', 'movimientos'], 'resumen');
   const referencia = decodeURIComponent(rawRef);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);

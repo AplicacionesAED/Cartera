@@ -24,6 +24,7 @@ import { Pagination } from '../../components/ui/Pagination.jsx';
 import { CargaPantalla, ErrorCarga, FilaEstado, VacioSinResultados, useAvisos } from '../../components/estados/index.js';
 import { ariaSort } from '../../hooks/useSortableTable.js';
 import { useEstadoRetorno } from '../../hooks/useEstadoRetorno.js';
+import { useReflejarVista } from '../../hooks/useVistaEnUrl.js';
 import { getCarteraMora } from '../../api/dashboard.js';
 import { updateFlagsNegocio } from '../../api/negocios.js';
 import { formatCOP, formatDate } from '../../utils/format.js';
@@ -170,7 +171,8 @@ export function CarteraMoraPage() {
   const [filtros, setFiltros] = useEstadoRetorno('cartera-mora:filtros', { search: '', etapa: [], frente: [], torre: [], tramite: '', vista: 'inicial', rango: '' });
   const [pagina, setPagina] = useEstadoRetorno('cartera-mora:pagina', 1);
 
-  // Enlaces desde Inicio (?vista=&rango=): aplican esos filtros una vez y limpian la URL.
+  // Enlaces desde Inicio (?vista=&rango=): aplican esos filtros una vez y limpian la URL. Si solo trae ?vista (la pestaña que
+  // useReflejarVista deja en la direccion: recargar, Atras, un enlace copiado), solo elige esa pestaña y respeta los demas filtros.
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
@@ -179,11 +181,16 @@ export function CarteraMoraPage() {
     const buscar = searchParams.get('buscar');
     const tramite = searchParams.get('tramite');
     if (!vista && !rango && !buscar) return;
+    if (!rango && !buscar && !tramite) {
+      if (vista === 'contraentrega' || vista === 'inicial') setFiltros((f) => (f.vista === vista ? f : { ...f, vista }));
+      return;
+    }
     setFiltros(() => ({ search: buscar ?? '', etapa: [], frente: [], torre: [], tramite: tramite ?? '', vista: vista === 'contraentrega' ? 'contraentrega' : 'inicial', rango: rango ?? '' }));
     setPagina(1);
     setSearchParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useReflejarVista(filtros.vista, 'inicial');
   const [sort, setSort] = useEstadoRetorno('cartera-mora:sort-v3', ORDEN_POR_DEFECTO);
   const [resultado, setResultado] = useState(null);
   const [cargando, setCargando] = useState(true);

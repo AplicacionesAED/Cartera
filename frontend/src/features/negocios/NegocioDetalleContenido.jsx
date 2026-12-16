@@ -35,6 +35,7 @@ import { Cifras, DatosLista, EstadoNegocio, TarjetaDetalle, iniciales } from './
 import p from '../../components/ui/Pagina.module.css';
 import c from './PiezasComercial.module.css';
 import s from './NegocioDetalle.module.css';
+import { useVistaEnUrl } from '../../hooks/useVistaEnUrl';
 
 // ── Helpers de presentación (idénticos a Negocios.jsx del legado) ──────────
 
@@ -553,7 +554,7 @@ function MovimientosSection({ id }) {
 // ── Contenido principal ──────────────────────────────────────────────────
 
 export function NegocioDetalleContenido({ id }) {
-  const [tab, setTab] = useState('resumen');
+  const [tab, setTab] = useVistaEnUrl(['resumen', 'conciliacion', 'movimientos'], 'resumen');
   const [negocio, setNegocio] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

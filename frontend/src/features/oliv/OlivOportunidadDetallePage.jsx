@@ -36,6 +36,7 @@ import { formatCOP, formatDate, formatDateTime } from '../../utils/format.js';
 import { Cifras, DatosLista, EtapaCrm, TarjetaDetalle, iniciales } from '../negocios/PiezasComercial.jsx';
 import p from '../../components/ui/Pagina.module.css';
 import c from '../negocios/PiezasComercial.module.css';
+import { useVistaEnUrl } from '../../hooks/useVistaEnUrl';
 
 // Elegidas a mano revisando qué propiedades de HubSpot vienen pobladas de
 // verdad en los negocios reales de Oliv (no solo definidas) -- el resto de
@@ -146,7 +147,7 @@ function PlanDePagos({ cotizacion }) {
 
 export function OlivOportunidadDetallePage() {
   const { id } = useParams();
-  const [tab, setTab] = useState('resumen');
+  const [tab, setTab] = useVistaEnUrl(['resumen', 'cotizaciones', 'documentos'], 'resumen');
   const [op, setOp] = useState(null);
   const [metadata, setMetadata] = useState({});
   const [cargando, setCargando] = useState(true);
