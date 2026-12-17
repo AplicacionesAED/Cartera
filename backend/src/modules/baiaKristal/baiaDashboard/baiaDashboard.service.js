@@ -349,7 +349,83 @@ async function construirFilasCompletas() {
     };
   });
 
-  return { filas, valores };
+  const accesorios = await construirAccesorios(filas);
+  return { filas, valores, accesorios };
+}
+
+// Accesorios (parqueaderos, depósitos, cuartos útiles): la fiducia los vende como negocios propios, pero no son inmuebles
+// del inventario de Zoho, así que ningún inmueble los vincula y antes quedaban fuera del Consolidado (los Excel de la
+// fiducia sí los suman). Se toman los negocios vigentes (no LIBRE ni desvinculados) sin inmueble vinculado cuyo "Tipo
+// Inmueble" es un accesorio, y se les asigna la etapa de su fideicomiso (los 5 primeros dígitos de la referencia), la
+// misma que tienen los inmuebles de ese fideicomiso. Aportan dinero (ventas, cuota inicial, recaudo), no unidades.
+const TIPO_ACCESORIO = /PARQUEADERO|DEP[OÓ]SITO|CUARTO|BODEGA/i;
+async function construirAccesorios(filas) {
+  const votos = new Map(); // fideicomiso -> etapa -> cantidad de inmuebles
+  for (const f of filas) {
+    if (!f.referencia || f.etapa == null) continue;
+    const codigo = f.referencia.slice(0, 5);
+    if (!votos.has(codigo)) votos.set(codigo, new Map());
+    votos.get(codigo).set(f.etapa, (votos.get(codigo).get(f.etapa) ?? 0) + 1);
+  }
+  const etapaPorCodigo = new Map([...votos].map(([codigo, m]) => [codigo, [...m].sort((a, b) => b[1] - a[1])[0][0]]));
+
+  const vinculadas = new Set(filas.map((f) => f.referencia).filter(Boolean));
+  const candidatos = await Negocio.findAll({
+    where: { desvinculado: false, estado: { [Op.ne]: 'LIBRE' } },
+    attributes: ['id', 'referencia', 'datos', 'estado'],
+    include: [{ model: NegocioComprador, as: 'compradores', attributes: ['nombre'], separate: true, limit: 1, order: [['orden', 'ASC']] }],
+  });
+  const negocios = candidatos.filter((n) => !vinculadas.has(n.referencia) && !n.referencia.includes('*') && TIPO_ACCESORIO.test(n.datos?.['Tipo Inmueble'] ?? '') && etapaPorCodigo.has(n.referencia.slice(0, 5)));
+  if (negocios.length === 0) return [];
+
+  const movimientos = await NegocioMovimiento.findAll({ where: { negocio_id: { [Op.in]: negocios.map((n) => n.id) } }, raw: true });
+  const movimientosPorNegocioId = new Map();
+  for (const m of movimientos) {
+    if (!movimientosPorNegocioId.has(m.negocio_id)) movimientosPorNegocioId.set(m.negocio_id, []);
+    movimientosPorNegocioId.get(m.negocio_id).push({ idMovimiento: m.id_movimiento, fechaContable: m.fecha_contable, datos: m.datos });
+  }
+
+  return negocios.map((n) => {
+    const etapa = etapaPorCodigo.get(n.referencia.slice(0, 5));
+    const venta = resolverValorVenta(n, etapa);
+    const ciKey = Object.keys(n.datos || {}).find((k) => k.toLowerCase() === 'cuota inicial');
+    const ci = ciKey ? parseMonto(n.datos[ciKey]) : NaN;
+    const cuotaInicialFiducia = isNaN(ci) ? null : ci;
+    const pagos = normalizarPagos(movimientosPorNegocioId.get(n.id) || []);
+    // Serie de recaudo por mes/día para la gráfica del Resumen (misma repartición que los inmuebles).
+    const recaudoFiduciaPorMes = {};
+    const recaudoFiduciaPorDia = {};
+    const tope = cuotaInicialFiducia ?? 0;
+    const cubierto = (acumulado) => Math.min(Math.max(acumulado, 0), tope);
+    let acumulado = 0;
+    for (const pago of pagos) {
+      const antes = acumulado;
+      acumulado += pago.valor;
+      if (!pago.fecha) continue;
+      const aCuotaInicial = cubierto(acumulado) - cubierto(antes);
+      for (const [mapa, clave] of [[recaudoFiduciaPorMes, mesKey(pago.fecha)], [recaudoFiduciaPorDia, diaKey(pago.fecha)]]) {
+        const t = mapa[clave] ?? (mapa[clave] = { total: 0, cuotaInicial: 0, credito: 0 });
+        t.total += pago.valor;
+        t.cuotaInicial += aCuotaInicial;
+        t.credito += pago.valor - aCuotaInicial;
+      }
+    }
+    return {
+      esAccesorio: true,
+      tipo: n.datos?.['Tipo Inmueble'] ?? null,
+      etapa,
+      nomenclatura: n.datos?.Nomenclatura ?? null,
+      referencia: n.referencia,
+      comprador: n.compradores?.[0]?.nombre ?? null,
+      estado: n.estado,
+      estadoFiducia: n.estado,
+      valorVentaFiducia: venta != null && !isNaN(venta) ? venta : null,
+      cuotaInicialFiducia,
+      recaudoFiducia: pagos.reduce((suma, p) => suma + p.valor, 0),
+      recaudoFiduciaPorMes,
+      recaudoFiduciaPorDia,
+    };
+  });
 }
 
 // Un inmueble está "disponible" solo si su ESTADO FIDUCIA en el módulo Inmuebles es LIBRE (ver ESTADO_FIDUCIA_SQL en
@@ -456,7 +532,7 @@ function filaDashboardDesdeFiducia(f) {
 }
 
 async function obtenerDashboardRecaudo({ search, etapa, frente, torre, conMovimientos, sortBy, sortDir, page, limit }) {
-  const { filas: todasLasFilas, valores } = await obtenerCache();
+  const { filas: todasLasFilas, valores, accesorios = [] } = await obtenerCache();
 
   let filas = todasLasFilas;
   if (search) {
@@ -574,6 +650,30 @@ async function obtenerDashboardRecaudo({ search, etapa, frente, torre, conMovimi
       if (!totalesPorDiaContraentrega.has(dia)) totalesPorDiaContraentrega.set(dia, periodoVacio());
       const t = totalesPorDiaContraentrega.get(dia);
       t.esperado += v.esperado; t.recaudado += v.recaudado; t.porRecaudar += v.porRecaudar ?? 0;
+    }
+  }
+
+  // Accesorios (ver construirAccesorios): no tienen frente ni torre, así que solo cuentan sin esos filtros (y con el de
+  // etapa si los incluye). Suman al dinero de la fiducia (valor vendidos, KPI, gráfica), no a las unidades.
+  const etapasFiltro = lista(etapa);
+  const sinFiltroUbicacion = !search && lista(frente).length === 0 && lista(torre).length === 0 && conMovimientos !== 'true';
+  if (sinFiltroUbicacion) {
+    for (const a of accesorios) {
+      if (etapasFiltro.length && !etapasFiltro.includes(a.etapa)) continue;
+      const aporte = aporteFiducia(a);
+      totalesColumnasFijas.valorVendidos += a.valorVentaFiducia ?? 0;
+      totalesColumnasFijas.ventasFiducia += aporte.venta;
+      totalesColumnasFijas.cuotasInicialesFiducia += aporte.cuotaInicial;
+      totalesColumnasFijas.recaudadoFiducia += aporte.pagado;
+      totalesColumnasFijas.recaudadoCuotaInicialFiducia += aporte.pagadoCuotaInicial;
+      const acum = fiduciaPorEtapa.get(a.etapa) ?? { venta: 0, pagado: 0, cuotaInicial: 0, pagadoCuotaInicial: 0 };
+      acum.venta += aporte.venta;
+      acum.pagado += aporte.pagado;
+      acum.cuotaInicial += aporte.cuotaInicial;
+      acum.pagadoCuotaInicial += aporte.pagadoCuotaInicial;
+      fiduciaPorEtapa.set(a.etapa, acum);
+      sumarSerie(recaudoFiduciaMeses, a.recaudoFiduciaPorMes);
+      sumarSerie(recaudoFiduciaDias, a.recaudoFiduciaPorDia);
     }
   }
 
@@ -781,7 +881,7 @@ const CAMPOS_SUMABLES_TOTAL = [
 ];
 
 async function obtenerResumenPorEtapa() {
-  const { filas } = await obtenerCache();
+  const { filas, accesorios = [] } = await obtenerCache();
   const porEtapa = new Map();
 
   for (const f of filas) {
@@ -803,6 +903,16 @@ async function obtenerResumenPorEtapa() {
     } else if (f.precioUnitario != null) {
       e.valorTotalUnidadesDisponibles += f.precioUnitario;
     }
+  }
+  // Accesorios vendidos (ver construirAccesorios): dinero de la fiducia de su etapa, sin sumar unidades.
+  for (const a of accesorios) {
+    const e = porEtapa.get(a.etapa);
+    if (!e) continue;
+    const aporte = aporteFiducia(a);
+    e.valorTotalVentasFiduciaria += aporte.venta;
+    e.valorCuotasIniciales += aporte.cuotaInicial;
+    e.recaudoReal += aporte.pagado;
+    e.recaudoCuotaInicial += aporte.pagadoCuotaInicial;
   }
 
   const fechaCorte = new Date().toISOString();
@@ -858,9 +968,14 @@ async function obtenerResumenPorEtapa() {
 // netea por etapa (max(0, ventas - recaudo)), así que `pendienteTotal` por inmueble es solo lo que falta y `saldoAFavor`
 // lo que pagó de más: Σ pendiente - Σ saldo a favor = el pendiente del Consolidado cuando la etapa no queda en 0.
 async function obtenerDesgloseConsolidado() {
-  const { filas } = await obtenerCache();
+  const { filas, accesorios = [] } = await obtenerCache();
   const unidades = [];
-  for (const f of filas) {
+  // Accesorios: se listan como una fila más de su etapa (frente "Accesorio", unidad = nomenclatura de la fiducia).
+  const etapasConInmuebles = new Set(filas.map((f) => f.etapa).filter((e) => e != null));
+  const filasAccesorio = accesorios.filter((a) => etapasConInmuebles.has(a.etapa)).map((a) => ({
+    ...a, frente: 'Accesorio', torre: null, unidad: a.nomenclatura, maxDiasAtraso: 0, fechaLimiteVencidaMasAntigua: null, maxDiasAtrasoAlPagar: null,
+  }));
+  for (const f of [...filas, ...filasAccesorio]) {
     if (f.etapa == null) continue;
     const vendido = esVendido(f);
     const base = {
@@ -868,6 +983,7 @@ async function obtenerDesgloseConsolidado() {
       estado: vendido ? 'Vendida' : 'Disponible', estadoFiducia: f.estadoFiducia,
       referencia: f.referencia, comprador: f.comprador,
       valorUnidadDisponible: !vendido ? f.precioUnitario ?? null : null,
+      ...(f.esAccesorio ? { esAccesorio: true, tipo: f.tipo } : {}),
     };
     if (!vendido) { unidades.push(base); continue; }
     const a = aporteFiducia(f);

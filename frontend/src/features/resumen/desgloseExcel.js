@@ -29,6 +29,8 @@ const ID_COLUMNAS = [
 // Valor de cada columna del Consolidado para un inmueble (mismas definiciones, a nivel de un solo inmueble).
 function valorInmueble(key, u) {
   const vendida = u.estado === 'Vendida';
+  // Accesorio (parqueadero/depósito vendido por la fiducia): suma dinero a su etapa, pero no es una unidad del inventario.
+  if (u.esAccesorio && CLAVES_UNIDADES.has(key)) return 0;
   switch (key) {
     case 'uniTotales': return 1;
     case 'uniVendidasFidu':
