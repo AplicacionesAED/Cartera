@@ -31,6 +31,7 @@ import { obtenerConciliacionCompleta, resolverValorVenta } from './obtenerConcil
 import { generarEstadoCuenta } from './estadoCuentaPdf.js';
 import { EstadoCuentaDialogo } from './EstadoCuentaDialogo.jsx';
 import { formatExcelDate } from '../../utils/format.js';
+import { parseMonto } from '../../utils/conciliacion.js';
 import { Cifras, DatosLista, EstadoNegocio, TarjetaDetalle, iniciales } from './PiezasComercial.jsx';
 import p from '../../components/ui/Pagina.module.css';
 import c from './PiezasComercial.module.css';
@@ -353,7 +354,16 @@ function calcularSaldos(conciliacion) {
   return { saldoInicial, saldoContraentrega: resumen.saldoContraentrega ?? null };
 }
 
-function SaldoBloque({ titulo, saldo, notaSinPago }) {
+// Cuota inicial tal como la reporta el Excel de la fiducia (la que suma el Consolidado en "Valor cuotas iniciales") y lo
+// pagado hacia ella con la misma regla del Consolidado: lo pagado cubre primero la cuota inicial. Solo informativo.
+function cuotaInicialFiducia(negocio, totalPagado) {
+  const clave = Object.keys(negocio?.datos || {}).find((k) => k.toLowerCase() === 'cuota inicial');
+  const valor = clave ? parseMonto(negocio.datos[clave]) : NaN;
+  if (isNaN(valor)) return null;
+  return { valorPlan: valor, cubierto: Math.min(Math.max(totalPagado ?? 0, 0), valor) };
+}
+
+function SaldoBloque({ titulo, saldo, notaSinPago, sinFecha = false }) {
   const falta = Math.max(0, saldo.valorPlan - saldo.cubierto);
   return (
     <div className={s.saldo}>
@@ -368,10 +378,12 @@ function SaldoBloque({ titulo, saldo, notaSinPago }) {
           <span className={c.vacio}>{notaSinPago}</span>
         )}
       </div>
-      <div className={s.saldoFecha}>
-        <span className={s.saldoEtiqueta}>Fecha esperada</span>
-        <span>{saldo.fechaEstimada ? fechaUTC(saldo.fechaEstimada) : '—'}</span>
-      </div>
+      {!sinFecha && (
+        <div className={s.saldoFecha}>
+          <span className={s.saldoEtiqueta}>Fecha esperada</span>
+          <span>{saldo.fechaEstimada ? fechaUTC(saldo.fechaEstimada) : '—'}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -647,6 +659,7 @@ export function NegocioDetalleContenido({ id }) {
       ];
 
   const saldos = calcularSaldos(conciliacion);
+  const ciFiducia = cuotaInicialFiducia(negocio, conciliacion?.resumen?.totalPagado ?? negocio.totalPagado);
   const fechaCorte = negocio.negocioActualizadoEl ? new Date(negocio.negocioActualizadoEl).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
 
   return (
@@ -702,11 +715,12 @@ export function NegocioDetalleContenido({ id }) {
             <Pagos id={id} compradores={negocio.compradores} onVerTodos={() => setTab('movimientos')} />
           </div>
           <div className={c.columna}>
-            {saldos && (saldos.saldoInicial || saldos.saldoContraentrega) && (
-              <TarjetaDetalle titulo="Saldo" pie="La fecha del saldo contraentrega sale de Configuración › Frentes.">
+            {((saldos && (saldos.saldoInicial || saldos.saldoContraentrega)) || ciFiducia) && (
+              <TarjetaDetalle titulo="Saldo" pie="La fecha del saldo contraentrega sale de Configuración › Frentes. El saldo reportado por la fiducia es informativo: es la cuota inicial del Excel de la fiducia, la que suma el Consolidado.">
                 <div className={s.saldos}>
-                  {saldos.saldoInicial && <SaldoBloque titulo="Saldo inicial (cuota inicial)" saldo={saldos.saldoInicial} notaSinPago="Sin pagos todavía" />}
-                  {saldos.saldoContraentrega && <SaldoBloque titulo="Saldo contraentrega" saldo={saldos.saldoContraentrega} notaSinPago="Sin pagos todavía" />}
+                  {saldos?.saldoInicial && <SaldoBloque titulo="Saldo inicial (cuota inicial)" saldo={saldos.saldoInicial} notaSinPago="Sin pagos todavía" />}
+                  {saldos?.saldoContraentrega && <SaldoBloque titulo="Saldo contraentrega" saldo={saldos.saldoContraentrega} notaSinPago="Sin pagos todavía" />}
+                  {ciFiducia && <SaldoBloque titulo="Saldo reportado por la fiducia (cuota inicial)" saldo={ciFiducia} notaSinPago="Sin pagos todavía" sinFecha />}
                 </div>
               </TarjetaDetalle>
             )}
